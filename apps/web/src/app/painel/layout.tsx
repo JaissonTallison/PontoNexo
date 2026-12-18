@@ -16,10 +16,13 @@ import {
   CircleHelp,
   Users,
   X,
+  Bell,
+  ChevronRight,
 } from 'lucide-react';
 import type { DashboardBadges, TimeView } from '@pontonexo/shared';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+import { plural } from '@/lib/formato';
 import { hora } from '@/lib/formato';
 import { useResource, useServerClock } from '@/lib/hooks';
 import Link from 'next/link';
@@ -87,8 +90,18 @@ function useBigText() {
   return { big, toggle };
 }
 
-/** Barra superior: empregador, data, hora oficial e menu do usuário (pendências ficam no menu e na tela Hoje). */
-function TopBar({ onMenu, collapsed }: { onMenu: () => void; collapsed: boolean }) {
+/** Avisos do sino: o que espera uma decisão do empregador, com o atalho para a tela certa. */
+function avisos(b: DashboardBadges | null) {
+  if (!b) return [];
+  return [
+    { n: b.pendingCorrections, href: '/painel/correcoes', texto: plural(b.pendingCorrections, 'pedido de ajuste para decidir', 'pedidos de ajuste para decidir') },
+    { n: b.openAlerts, href: '/painel/ocorrencias', texto: plural(b.openAlerts, 'ocorrência para revisar', 'ocorrências para revisar') },
+    { n: b.overdueDataRequests, href: '/painel/privacidade', texto: plural(b.overdueDataRequests, 'pedido de privacidade (LGPD) vencido', 'pedidos de privacidade (LGPD) vencidos') },
+  ].filter((a) => a.n > 0);
+}
+
+/** Barra superior: empregador, data, hora oficial, sino de avisos e menu do usuário. */
+function TopBar({ onMenu, collapsed, badges }: { onMenu: () => void; collapsed: boolean; badges: DashboardBadges | null }) {
   const { me } = useSession();
   const router = useRouter();
   const path = usePathname();
@@ -97,14 +110,17 @@ function TopBar({ onMenu, collapsed }: { onMenu: () => void; collapsed: boolean 
   const { now } = useServerClock(time.data?.serverTime ?? null);
   const text = useBigText();
   const [userOpen, setUserOpen] = useState(false);
+  const [sinoOpen, setSinoOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setUserOpen(false);
+    setSinoOpen(false);
   }, [path]);
   useEffect(() => {
     const close = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) {
         setUserOpen(false);
+        setSinoOpen(false);
       }
     };
     document.addEventListener('mousedown', close);
@@ -112,6 +128,8 @@ function TopBar({ onMenu, collapsed }: { onMenu: () => void; collapsed: boolean 
   }, []);
 
   const clock = time.data?.clockStatus;
+  const lista = avisos(badges);
+  const total = lista.reduce((t, a) => t + a.n, 0);
   const longDate = new Intl.DateTimeFormat('pt-BR', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }).format(now);
   const initials = me.user.name.replace(/\(.*?\)/g, '').trim().split(/\s+/).map((p) => p[0] ?? '').slice(0, 2).join('').toUpperCase();
 
@@ -143,7 +161,47 @@ function TopBar({ onMenu, collapsed }: { onMenu: () => void; collapsed: boolean 
         <div className="relative">
           <button
             onClick={() => {
+              setSinoOpen(!sinoOpen);
+              setUserOpen(false);
+            }}
+            className="relative flex h-10 w-10 items-center justify-center rounded-[8px] text-marca hover:bg-realce"
+            aria-expanded={sinoOpen}
+            aria-label={total ? `Avisos: ${total} pendentes` : 'Avisos: nada pendente'}
+            title="Avisos"
+          >
+            <Bell size={22} aria-hidden />
+            {total ? (
+              <span className="absolute -top-0.5 -right-0.5 rounded-[6px] bg-marcador px-1 text-[11px] font-bold text-marca tabular" aria-hidden>
+                {total > 99 ? '99+' : total}
+              </span>
+            ) : null}
+          </button>
+          {sinoOpen ? (
+            <div className="absolute right-0 mt-2 w-[min(340px,calc(100vw-24px))] rounded-[8px] border border-borda bg-card shadow-flutuante">
+              <p className="border-b border-borda px-4 py-3 font-bold text-marca">Avisos</p>
+              {lista.length ? (
+                <ul className="p-1">
+                  {lista.map((a) => (
+                    <li key={a.href}>
+                      <Link href={a.href} className="group flex items-center gap-2 rounded-[8px] px-3 py-2.5 text-sm hover:bg-realce">
+                        <span className="flex-1 font-semibold text-texto">{a.texto}</span>
+                        <ChevronRight size={16} className="text-texto-3 group-hover:text-marca" aria-hidden />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-4 py-4 text-sm text-texto-2">Nada esperando por você agora.</p>
+              )}
+            </div>
+          ) : null}
+        </div>
+
+        <div className="relative">
+          <button
+            onClick={() => {
               setUserOpen(!userOpen);
+              setSinoOpen(false);
             }}
             className="flex items-center gap-2 rounded-[8px] px-2 py-1 hover:bg-realce"
             aria-expanded={userOpen}
@@ -353,7 +411,7 @@ function Shell({ children }: { children: ReactNode }) {
       ) : null}
       {/* a barra superior fica fixa; só o conteúdo rola, com a barra de rolagem abaixo dela */}
       <div className="flex h-dvh min-w-0 flex-col print:block print:h-auto">
-        <TopBar onMenu={toggle} collapsed={collapsed} />
+        <TopBar onMenu={toggle} collapsed={collapsed} badges={badges.data ?? null} />
         <main ref={mainRef} className="conteudo-rolagem flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none px-4 pt-5 lg:px-6 print:overflow-visible print:p-0">
           <div className="flex-1">{children}</div>
           <Rodape />

@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { holidayCreateSchema, idParam, scheduleCreateSchema } from '@pontonexo/shared';
+import { holidayCreateSchema, idParam, scheduleCreateSchema, scheduleReviseSchema } from '@pontonexo/shared';
 import type { Request } from 'express';
 import { z } from 'zod';
 import type { AuthContext } from '../../common/auth/context.js';
@@ -25,6 +25,14 @@ export class SchedulesController {
   @Post('schedules')
   create(@Auth() auth: AuthContext, @Body({ schema: scheduleCreateSchema }) body: z.infer<typeof scheduleCreateSchema>, @Req() req: Request) {
     return this.service.create(requireEmployer(auth), body, requestMeta(req));
+  }
+
+  /** Alterar escala: cria a versão nova e passa quem usava a antiga para ela a partir de validFrom. */
+  @RequirePermission('schedules.write')
+  @Post('schedules/:id/revise')
+  @HttpCode(200)
+  revise(@Auth() auth: AuthContext, @Param('id', { schema: idParam }) id: string, @Body({ schema: scheduleReviseSchema }) body: z.infer<typeof scheduleReviseSchema>, @Req() req: Request) {
+    return this.service.revise(requireEmployer(auth), id, body, requestMeta(req));
   }
 
   @RequirePermission('schedules.write')

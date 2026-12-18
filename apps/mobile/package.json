@@ -42,7 +42,8 @@
     "android": "expo start --android",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "doctor": "expo-doctor"
+    "doctor": "expo-doctor",
+    "eas-build-post-install": "pnpm --filter @pontonexo/shared build"
   },
   "private": true
 }

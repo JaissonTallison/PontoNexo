@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lte, or } from 'drizzle-orm';
 import {
+  addDays,
   nationalHolidays,
   weeklyScheduledSeconds,
   type HolidayDef,
   type holidayCreateSchema,
   type ScheduleAssignment,
   type scheduleCreateSchema,
+  type scheduleReviseSchema,
   type ScheduleDef,
 } from '@pontonexo/shared';
 import type { z } from 'zod';
@@ -14,7 +16,8 @@ import type { Tx } from '../../db/client.js';
 import { employeeSchedules, holidays, workScheduleDays, workSchedules } from '../../db/schema.js';
 import { AuditService } from '../../common/audit.service.js';
 import type { EmployerScope } from '../../common/auth/decorators.js';
-import { notFound } from '../../common/errors.js';
+import { conflict, notFound } from '../../common/errors.js';
+import { closedMonth } from '../tratamento/timesheet.service.js';
 import type { RequestMeta } from '../../common/http.js';
 import { TenantDb } from '../../common/tenant.js';
 
@@ -78,25 +81,76 @@ export class SchedulesService {
   async create(scope: EmployerScope, input: z.infer<typeof scheduleCreateSchema>, meta: RequestMeta) {
     const { employerId } = scope.membership;
     return this.tenant.run(employerId, async (tx) => {
-      const [s] = await tx
-        .insert(workSchedules)
-        .values({
-          employerId,
-          name: input.name,
-          kind: input.kind,
-          cycleAnchorDate: input.kind === 'cycle_12x36' ? (input.cycleAnchorDate ?? null) : null,
-          cycleStart: input.kind === 'cycle_12x36' ? (input.cycleStart ?? null) : null,
-          cycleEnd: input.kind === 'cycle_12x36' ? (input.cycleEnd ?? null) : null,
-          cycleBreakMinutes: input.kind === 'cycle_12x36' ? (input.cycleBreakMinutes ?? 60) : null,
-          notes: input.notes ?? null,
-        })
-        .returning();
-      if (input.kind === 'weekly' && input.days.length) {
-        await tx.insert(workScheduleDays).values(input.days.map((d) => ({ employerId, scheduleId: s!.id, ...d })));
-      }
-      await this.audit.record(tx, { employerId, category: 'data', action: 'schedule.created', actorUserId: scope.userId, entityType: 'work_schedule', entityId: s!.id, summary: `Escala "${input.name}" criada`, ip: meta.ip, metadata: { kind: input.kind } });
-      return { id: s!.id };
+      const id = await this.insertSchedule(tx, employerId, input);
+      await this.audit.record(tx, { employerId, category: 'data', action: 'schedule.created', actorUserId: scope.userId, entityType: 'work_schedule', entityId: id, summary: `Escala "${input.name}" criada`, ip: meta.ip, metadata: { kind: input.kind } });
+      return { id };
     });
+  }
+
+  /**
+   * "Alterar escala": cria a versão nova e passa quem usava a antiga para ela a partir de validFrom.
+   * O passado continua com a escala antiga (espelhos já emitidos não mudam) e a antiga é arquivada.
+   */
+  async revise(scope: EmployerScope, id: string, input: z.infer<typeof scheduleReviseSchema>, meta: RequestMeta) {
+    const { employerId } = scope.membership;
+    return this.tenant.run(employerId, async (tx) => {
+      const [old] = await tx.select().from(workSchedules).where(and(eq(workSchedules.id, id), eq(workSchedules.employerId, employerId)));
+      if (!old) throw notFound('Escala');
+      const { validFrom, ...schedule } = input;
+      const assigns = await tx
+        .select()
+        .from(employeeSchedules)
+        .where(and(eq(employeeSchedules.scheduleId, id), or(isNull(employeeSchedules.validTo), gte(employeeSchedules.validTo, validFrom))));
+      for (const a of assigns) {
+        const desde = a.validFrom > validFrom ? a.validFrom : validFrom;
+        if (await closedMonth(tx, a.employeeId, desde.slice(0, 7))) {
+          throw conflict('CLOSED_MONTH', `O mês de ${desde.slice(5, 7)}/${desde.slice(0, 4)} já foi fechado para um funcionário desta escala. Escolha uma data num mês aberto.`);
+        }
+      }
+      const newId = await this.insertSchedule(tx, employerId, schedule);
+      for (const a of assigns) {
+        if (a.validFrom >= validFrom) {
+          await tx.update(employeeSchedules).set({ scheduleId: newId }).where(eq(employeeSchedules.id, a.id));
+        } else {
+          await tx.update(employeeSchedules).set({ validTo: addDays(validFrom, -1) }).where(eq(employeeSchedules.id, a.id));
+          await tx.insert(employeeSchedules).values({ employerId, employeeId: a.employeeId, scheduleId: newId, validFrom, validTo: a.validTo, createdByUserId: scope.userId });
+        }
+      }
+      await tx.update(workSchedules).set({ active: false }).where(eq(workSchedules.id, id));
+      await this.audit.record(tx, {
+        employerId,
+        category: 'data',
+        action: 'schedule.revised',
+        actorUserId: scope.userId,
+        entityType: 'work_schedule',
+        entityId: newId,
+        summary: `Escala "${old.name}" alterada a partir de ${validFrom}`,
+        ip: meta.ip,
+        metadata: { previousScheduleId: id, validFrom, employeesMoved: assigns.length },
+      });
+      return { id: newId, employeesMoved: new Set(assigns.map((a) => a.employeeId)).size };
+    });
+  }
+
+  private async insertSchedule(tx: Tx, employerId: string, input: z.infer<typeof scheduleCreateSchema>): Promise<string> {
+    const [s] = await tx
+      .insert(workSchedules)
+      .values({
+        employerId,
+        name: input.name,
+        kind: input.kind,
+        cycleAnchorDate: input.kind === 'cycle_12x36' ? (input.cycleAnchorDate ?? null) : null,
+        cycleStart: input.kind === 'cycle_12x36' ? (input.cycleStart ?? null) : null,
+        cycleEnd: input.kind === 'cycle_12x36' ? (input.cycleEnd ?? null) : null,
+        cycleBreakMinutes: input.kind === 'cycle_12x36' ? (input.cycleBreakMinutes ?? 60) : null,
+        notes: input.notes ?? null,
+      })
+      .returning({ id: workSchedules.id });
+    if (!s) throw new Error('Escala não criada');
+    if (input.kind === 'weekly' && input.days.length) {
+      await tx.insert(workScheduleDays).values(input.days.map((d) => ({ employerId, scheduleId: s.id, ...d })));
+    }
+    return s.id;
   }
 
   async setActive(scope: EmployerScope, id: string, active: boolean, meta: RequestMeta) {

@@ -78,6 +78,13 @@ export interface PunchView {
   employeeName: string;
 }
 
+/** Marcação incluída por ajuste aprovado: não tem NSR nem comprovante próprio (a original nunca muda). */
+export interface PunchInclusionView {
+  id: string;
+  type: PunchType;
+  time: string;
+}
+
 export interface PunchContextView {
   employee: { id: string; fullName: string };
   employerName: string;
@@ -90,6 +97,8 @@ export interface PunchContextView {
   allowedNext: PunchType[];
   staleSession: boolean;
   today: PunchView[];
+  /** inclusões de hoje aprovadas pelo empregador (ex.: entrada esquecida) */
+  includedToday: PunchInclusionView[];
   locations: AuthorizedLocationView[];
   hasActiveContract: boolean;
   pendingCorrections: number;

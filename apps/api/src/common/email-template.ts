@@ -2,6 +2,10 @@
  * Modelo único dos e-mails do PontoNexo: faixa azul-marinho com a logo, cartão branco com título,
  * texto curto e um botão. HTML de tabelas com estilos em linha (o que Gmail, Outlook e Apple Mail
  * entendem) e sempre uma versão em texto puro junto.
+ *
+ * Modo escuro: o Gmail do celular inverte as cores (o azul-marinho virava lilás). A faixa e o botão
+ * levam a cor também como background-image de uma cor só, que o Gmail não inverte, e o texto do
+ * botão passa pelo par de mix-blend-mode que mantém o branco. O cartão pode escurecer; a marca não.
  */
 
 const MARCA = '#000F4B';
@@ -10,6 +14,8 @@ const TEXTO = '#0F1C2A';
 const TEXTO_2 = '#334155';
 const TEXTO_3 = '#52606D';
 const BORDA = '#D9E2EC';
+/** Mesma cor em background-image: o Gmail inverte background-color no modo escuro, mas não imagem. */
+const fixo = (cor: string) => `background-color:${cor};background-image:linear-gradient(${cor},${cor});`;
 const FONTE = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
 export interface EmailContent {
@@ -38,8 +44,8 @@ export function renderEmail(c: EmailContent, webOrigin: string): { html: string;
         .join('')}</table>`
     : '';
   const button = c.button
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr><td style="border-radius:8px;background:${MARCA};">
-        <a href="${e(c.button.url)}" style="display:inline-block;padding:15px 28px;font:700 16px/1 ${FONTE};color:#FFFFFF;text-decoration:none;border-radius:8px;">${e(c.button.label)}</a>
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 20px;"><tr><td style="border-radius:8px;${fixo(MARCA)}">
+        <a href="${e(c.button.url)}" style="display:inline-block;padding:15px 28px;font:700 16px/1 ${FONTE};color:#FFFFFF;text-decoration:none;border-radius:8px;"><span class="gm-tela"><span class="gm-dif">${e(c.button.label)}</span></span></a>
       </td></tr></table>`
     : '';
   const note = c.note ? `<p style="margin:0;font:400 14px/1.5 ${FONTE};color:${TEXTO_3};">${e(c.note)}</p>` : '';
@@ -48,12 +54,13 @@ export function renderEmail(c: EmailContent, webOrigin: string): { html: string;
     : '';
 
   const html = `<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${e(c.title)}</title></head>
-<body style="margin:0;padding:0;background:${FUNDO};">
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${e(c.title)}</title>
+<style>u + .body .gm-tela{background:#000;mix-blend-mode:screen;}u + .body .gm-dif{background:#000;mix-blend-mode:difference;}</style></head>
+<body class="body" style="margin:0;padding:0;background:${FUNDO};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${e(c.preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${FUNDO};"><tr><td align="center" style="padding:24px 12px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border:1px solid ${BORDA};border-radius:8px;overflow:hidden;">
-    <tr><td style="background:${MARCA};padding:22px 28px;">
+    <tr><td style="${fixo(MARCA)}padding:22px 28px;">
       <img src="${e(webOrigin)}/brand/email/pontonexo-logo-email.png" width="180" height="44" alt="PontoNexo" style="display:block;border:0;width:180px;height:auto;">
     </td></tr>
     <tr><td style="padding:32px 28px 8px;">

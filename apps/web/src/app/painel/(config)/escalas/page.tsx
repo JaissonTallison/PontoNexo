@@ -1,5 +1,5 @@
 'use client';
-import { Archive, CalendarPlus, Check, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
+import { Archive, CalendarPlus, Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { formatDateBR, formatDuration, weekdayShort } from '@pontonexo/shared';
 import { useState } from 'react';
 import { useSession } from '@/components/session';
@@ -40,12 +40,28 @@ export default function Escalas() {
   const schedPage = usePaged(s.data ?? [], 6);
   const holPage = usePaged(h.data ?? [], 15);
   const [open, setOpen] = useState(false);
+  /** escala em alteração (null = nova escala) */
+  const [editando, setEditando] = useState<Sched | null>(null);
+  const [validFrom, setValidFrom] = useState('');
   const [form, setForm] = useState({ name: '', kind: 'weekly' as 'weekly' | 'cycle_12x36', cycleAnchorDate: '', cycleStart: '19:00', cycleEnd: '07:00', cycleBreakMinutes: 60 });
   const [days, setDays] = useState<Record<number, { on: boolean; start: string; end: string; breakMinutes: number }>>(Object.fromEntries(WEEK.map((w) => [w, { on: w <= 5, start: '08:00', end: '17:00', breakMinutes: 60 }])));
   const [hol, setHol] = useState({ date: '', name: '', scope: 'municipal' });
   const [fields, setFields] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+
+  /** Abre o formulário com a escala preenchida; a versão nova vale a partir de hoje, salvo outra data. */
+  function alterar(x: Sched) {
+    setEditando(x);
+    setValidFrom(new Date().toLocaleDateString('sv-SE'));
+    setForm({ name: x.name, kind: x.kind, cycleAnchorDate: x.cycleAnchorDate ?? '', cycleStart: x.cycleStart ?? '19:00', cycleEnd: x.cycleEnd ?? '07:00', cycleBreakMinutes: x.cycleBreakMinutes ?? 60 });
+    setDays(Object.fromEntries(WEEK.map((w) => {
+      const d = x.days.find((y) => y.weekday === w);
+      return [w, d ? { on: true, start: d.start, end: d.end, breakMinutes: d.breakMinutes } : { on: false, start: '08:00', end: '17:00', breakMinutes: 60 }];
+    })));
+    setFields({});
+    setOpen(true);
+  }
 
   async function run(fn: () => Promise<unknown>, ok: string, after?: () => void) {
     setBusy(true);
@@ -65,7 +81,7 @@ export default function Escalas() {
 
   return (
     <div>
-      <PageHeader {...SECAO.escalas} title="Horários e feriados" actions={can('schedules.write') && tab === 'escalas' ? <Button onClick={() => setOpen(true)}><CalendarPlus size={18} aria-hidden /> Nova escala</Button> : null} />
+      <PageHeader {...SECAO.escalas} title="Horários e feriados" actions={can('schedules.write') && tab === 'escalas' ? <Button onClick={() => { setEditando(null); setOpen(true); }}><CalendarPlus size={18} aria-hidden /> Nova escala</Button> : null} />
       <div className="mb-4">
         <Segmented label="Seção" value={tab} onChange={setTab} options={[{ value: 'escalas', label: 'Escalas' }, { value: 'feriados', label: 'Feriados' }]} />
       </div>
@@ -73,7 +89,7 @@ export default function Escalas() {
       {tab === 'escalas' ? (
         <div className="grid gap-4 lg:grid-cols-2">
           {s.loading && !s.data ? <Loading /> : s.error ? <ErrorState message={s.error.message} onRetry={s.reload} /> : (s.data ?? []).length === 0 ? (
-            <Card><Empty title="Nenhuma escala" description="A escala define a jornada prevista de cada dia. Ela é a base para apontar excedentes, faltas e atrasos." /></Card>
+            <Card className="lg:col-span-2"><Empty title="Nenhuma escala" description="A escala define a jornada prevista de cada dia. Ela é a base para apontar excedentes, faltas e atrasos." /></Card>
           ) : (
             schedPage.rows.map((x) => (
               <Card
@@ -81,9 +97,16 @@ export default function Escalas() {
                 title={x.name}
                 actions={
                   can('schedules.write') ? (
-                    <Button size="sm" variant="ghost" onClick={() => run(() => api.post(`/schedules/${x.id}/${x.active ? 'archive' : 'activate'}`), x.active ? 'Escala arquivada.' : 'Escala reativada.', s.reload)}>
-                      <Archive size={18} aria-hidden /> {x.active ? 'Arquivar' : 'Reativar'}
-                    </Button>
+                    <span className="flex flex-wrap justify-end gap-1">
+                      {x.active ? (
+                        <Button size="sm" variant="ghost" onClick={() => alterar(x)}>
+                          <Pencil size={18} aria-hidden /> Alterar
+                        </Button>
+                      ) : null}
+                      <Button size="sm" variant="ghost" onClick={() => run(() => api.post(`/schedules/${x.id}/${x.active ? 'archive' : 'activate'}`), x.active ? 'Escala arquivada.' : 'Escala reativada.', s.reload)}>
+                        <Archive size={18} aria-hidden /> {x.active ? 'Arquivar' : 'Reativar'}
+                      </Button>
+                    </span>
                   ) : null
                 }
               >
@@ -168,7 +191,7 @@ export default function Escalas() {
 
       <Dialog
         open={open}
-        title="Nova escala"
+        title={editando ? `Alterar escala: ${editando.name}` : 'Nova escala'}
         onClose={() => setOpen(false)}
         footer={
           <Button
@@ -176,7 +199,8 @@ export default function Escalas() {
             onClick={() =>
               run(
                 () =>
-                  api.post('/schedules', {
+                  api.post(editando ? `/schedules/${editando.id}/revise` : '/schedules', {
+                    ...(editando ? { validFrom } : {}),
                     name: form.name,
                     kind: form.kind,
                     days: form.kind === 'weekly' ? WEEK.filter((w) => days[w]!.on).map((w) => ({ weekday: w, start: days[w]!.start, end: days[w]!.end, breakMinutes: days[w]!.breakMinutes })) : [],
@@ -185,7 +209,9 @@ export default function Escalas() {
                     cycleEnd: form.kind === 'cycle_12x36' ? form.cycleEnd : null,
                     cycleBreakMinutes: form.kind === 'cycle_12x36' ? form.cycleBreakMinutes : null,
                   }),
-                'Escala criada. Atribua aos funcionários na ficha de cada um.',
+                editando
+                  ? `Escala alterada. Quem usava a anterior passa para a nova a partir de ${formatDateBR(validFrom)}; os dias anteriores continuam com a antiga.`
+                  : 'Escala criada. Atribua aos funcionários na ficha de cada um.',
                 () => {
                   setOpen(false);
                   s.reload();
@@ -198,6 +224,16 @@ export default function Escalas() {
         }
       >
         <div className="space-y-3">
+          {editando ? (
+            <Input
+              label="Vale a partir de"
+              type="date"
+              value={validFrom}
+              onChange={(e) => setValidFrom(e.target.value)}
+              error={fields.validFrom}
+              hint="Os dias anteriores continuam com a escala antiga, e os espelhos já emitidos não mudam. A escala antiga fica arquivada."
+            />
+          ) : null}
           <Input label="Nome" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={fields.name} />
           <Segmented label="Tipo" value={form.kind} onChange={(k) => setForm({ ...form, kind: k })} options={[{ value: 'weekly', label: 'Semanal' }, { value: 'cycle_12x36', label: '12 × 36' }]} />
           {form.kind === 'weekly' ? (

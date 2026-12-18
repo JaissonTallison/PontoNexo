@@ -23,6 +23,8 @@ import { enqueueEvent } from '../../common/outbox.js';
 import { TenantDb } from '../../common/tenant.js';
 import { offsetOf, toPage } from '../../common/util.js';
 import { closedMonth } from './timesheet.service.js';
+import { syncOpenSession } from '../registrador/jornada-aberta.js';
+import { TimeService } from '../time/time.service.js';
 
 type RequestRow = typeof correctionRequests.$inferSelect;
 
@@ -47,6 +49,7 @@ export class CorrectionsService {
     private readonly tenant: TenantDb,
     private readonly audit: AuditService,
     private readonly push: PushService,
+    private readonly time: TimeService,
   ) {}
 
   /** Funcionário abriu "Meus pedidos": as decisões passam a contar como vistas (sino). */
@@ -212,6 +215,9 @@ export class CorrectionsService {
         const target = req.targetPunchId ? (await tx.select().from(punchRecords).where(eq(punchRecords.id, req.targetPunchId)))[0] : undefined;
         for (const d of this.affectedDates(req.absenceDate, req.proposedTime, target?.serverTime ?? null, timezone)) await this.assertOpenMonth(tx, req.employeeId, d);
         created = await this.applyTreatments(tx, req, target, scope.userId, reason);
+        // entrada esquecida e aprovada: o app passa a pedir o próximo passo (pausa ou saída), não outra entrada.
+        // Abono de falta não mexe em marcações, então não mexe na jornada.
+        if (req.kind !== 'justify_absence') await syncOpenSession(tx, employerId, req.employeeId, timezone, this.time.now());
       }
       await tx
         .update(correctionRequests)

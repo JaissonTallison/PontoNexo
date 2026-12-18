@@ -10,8 +10,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "",
-        "EXPO_PUBLIC_WEB_URL": ""
+        "EXPO_PUBLIC_API_URL": "https://api.pontonexo.j4gtecnologia.com.br/api",
+        "EXPO_PUBLIC_WEB_URL": "https://pontonexo.j4gtecnologia.com.br"
       }
     },
     "production": {
@@ -20,8 +20,8 @@
         "autoIncrement": "versionCode"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "",
-        "EXPO_PUBLIC_WEB_URL": ""
+        "EXPO_PUBLIC_API_URL": "https://api.pontonexo.j4gtecnologia.com.br/api",
+        "EXPO_PUBLIC_WEB_URL": "https://pontonexo.j4gtecnologia.com.br"
       }
     }
   }

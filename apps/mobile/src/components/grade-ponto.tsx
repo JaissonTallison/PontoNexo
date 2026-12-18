@@ -1,4 +1,4 @@
-import type { PunchType, PunchView } from '@pontonexo/shared';
+import type { PunchInclusionView, PunchType, PunchView } from '@pontonexo/shared';
 import { router } from 'expo-router';
 import { Check, ChevronRight, Coffee, LogIn, LogOut, RotateCcw, type LucideIcon } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
@@ -24,7 +24,7 @@ export const BLOCOS: Bloco[] = [
  * Os 4 passos do dia. Só o passo da vez fica colorido ("Toque aqui"); o que já foi feito fica
  * esmaecido com o horário (toque abre o comprovante) e o que ainda não pode ser feito fica cinza.
  */
-export function GradePonto({ permitidos, hoje, tz, ocupado, desativado, onEscolher }: { permitidos: PunchType[]; hoje: PunchView[]; tz: string; ocupado: PunchType | null; desativado: boolean; onEscolher: (t: PunchType) => void }) {
+export function GradePonto({ permitidos, hoje, ajustes = [], tz, ocupado, desativado, onEscolher }: { permitidos: PunchType[]; hoje: PunchView[]; ajustes?: PunchInclusionView[]; tz: string; ocupado: PunchType | null; desativado: boolean; onEscolher: (t: PunchType) => void }) {
   const validas = hoje.filter((p) => !p.disregarded);
   const m = useMedidas();
   // celular baixo (Galaxy A com barra de 3 botões) cabe os 4 blocos sem rolar; tela grande ganha blocos mais altos
@@ -34,12 +34,15 @@ export function GradePonto({ permitidos, hoje, tz, ocupado, desativado, onEscolh
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espaco }}>
       {BLOCOS.map(({ type, n, icon: Icon, fundo }) => {
         const ultima = validas.filter((p) => p.type === type).at(-1);
+        const ajuste = ajustes.filter((a) => a.type === type).at(-1);
+        /** horário do passo: o mais recente entre a marcação e a inclusão aprovada */
+        const quando = [ultima?.serverTime, ajuste?.time].filter((t): t is string => Boolean(t)).sort().at(-1);
         const vez = permitidos.includes(type) && !desativado;
-        const feito = !vez && Boolean(ultima);
+        const feito = !vez && Boolean(quando);
         const estado = vez ? 'vez' : feito ? 'feito' : 'espera';
         const bg = estado === 'espera' ? cor.realce : fundo;
         const fg = estado === 'espera' ? cor.texto3 : cor.branco;
-        const rotulo = `${n}, ${NOME_MARCACAO[type]}: ${vez ? 'toque para registrar' : feito ? `registrado às ${hora(ultima?.serverTime, tz)}` : 'ainda não'}`;
+        const rotulo = `${n}, ${NOME_MARCACAO[type]}: ${vez ? 'toque para registrar' : feito ? `registrado às ${hora(quando, tz)}` : 'ainda não'}`;
         return (
           <Pressable
             key={type}
@@ -71,7 +74,7 @@ export function GradePonto({ permitidos, hoje, tz, ocupado, desativado, onEscolh
                 {NOME_MARCACAO[type]}
               </Text>
               <Text peso={vez ? 'semi' : 'regular'} style={{ color: fg, fontSize: tamanho.sm, fontVariant: ['tabular-nums'] }}>
-                {ocupado === type ? 'Conferindo…' : vez ? 'Toque aqui' : feito ? `às ${hora(ultima?.serverTime, tz)}` : ' '}
+                {ocupado === type ? 'Conferindo…' : vez ? 'Toque aqui' : feito ? `às ${hora(quando, tz)}` : ' '}
               </Text>
             </View>
           </Pressable>
@@ -91,11 +94,12 @@ function ondeFoi(p: PunchView): { texto: string; tom: string } {
 }
 
 /** Tempo trabalhado hoje (sem as pausas), contando até agora se a jornada está aberta. */
-export function trabalhadoHoje(hoje: PunchView[], agora: Date): number {
+export function trabalhadoHoje(hoje: PunchView[], agora: Date, ajustes: PunchInclusionView[] = []): number {
   let inicio: number | null = null;
   let total = 0;
-  for (const p of hoje.filter((x) => !x.disregarded)) {
-    const t = new Date(p.serverTime).getTime();
+  const eventos = [...hoje.filter((x) => !x.disregarded).map((p) => ({ type: p.type, time: p.serverTime })), ...ajustes].sort((a, b) => a.time.localeCompare(b.time));
+  for (const p of eventos) {
+    const t = new Date(p.time).getTime();
     if (p.type === 'clock_in' || p.type === 'break_end') inicio = t;
     else if (inicio !== null) {
       total += t - inicio;
@@ -117,7 +121,7 @@ const ICONE: Record<PunchType, { icon: LucideIcon; color: string }> = {
  * Registros de hoje em formato de extrato: tipo, horário com segundos, local e distância, NSR.
  * Cada linha abre o comprovante.
  */
-export function RegistrosDoDia({ hoje, tz, trabalhado }: { hoje: PunchView[]; tz: string; trabalhado: string }) {
+export function RegistrosDoDia({ hoje, ajustes = [], tz, trabalhado }: { hoje: PunchView[]; ajustes?: PunchInclusionView[]; tz: string; trabalhado: string }) {
   return (
     <View style={{ backgroundColor: cor.card, borderRadius: RAIO, borderWidth: 1, borderColor: cor.borda, overflow: 'hidden' }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 10, backgroundColor: cor.fundo, borderBottomWidth: 1, borderBottomColor: cor.borda }}>
@@ -131,6 +135,28 @@ export function RegistrosDoDia({ hoje, tz, trabalhado }: { hoje: PunchView[]; tz
           </Text>
         </Text>
       </View>
+      {ajustes.map((a, i) => {
+        const { icon: Icon, color } = ICONE[a.type];
+        return (
+          <View
+            key={a.id}
+            accessibilityLabel={`${NOME_MARCACAO[a.type]} às ${hora(a.time, tz)}, incluída por ajuste aprovado`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: cor.borda }}
+          >
+            <Icon size={20} color={color} />
+            <View style={{ flex: 1 }}>
+              <Text peso="semi">{NOME_MARCACAO[a.type]}</Text>
+              <Text numberOfLines={1} style={{ fontSize: tamanho.xs, color: cor.acao }}>
+                Incluída por ajuste aprovado
+              </Text>
+            </View>
+            <Text peso="negrito" style={{ fontSize: tamanho.md, color: cor.marca, fontVariant: ['tabular-nums'] }}>
+              {hora(a.time, tz, true)}
+            </Text>
+            <View style={{ width: 18 }} />
+          </View>
+        );
+      })}
       {hoje.length ? (
         hoje.map((p, i) => {
           const { icon: Icon, color } = ICONE[p.type];
@@ -141,7 +167,7 @@ export function RegistrosDoDia({ hoje, tz, trabalhado }: { hoje: PunchView[]; tz
               onPress={() => router.push({ pathname: '/comprovante/[id]', params: { id: p.id } })}
               accessibilityRole="button"
               accessibilityLabel={`${NOME_MARCACAO[p.type]} às ${hora(p.serverTime, tz)}, ${onde.texto}, registro ${p.nsr}. Abrir comprovante`}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: cor.borda, backgroundColor: pressed ? cor.realce : cor.card, opacity: p.disregarded ? 0.55 : 1 })}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: i || ajustes.length ? 1 : 0, borderTopColor: cor.borda, backgroundColor: pressed ? cor.realce : cor.card, opacity: p.disregarded ? 0.55 : 1 })}
             >
               <Icon size={20} color={p.disregarded ? cor.texto3 : color} />
               <View style={{ flex: 1 }}>
@@ -162,7 +188,7 @@ export function RegistrosDoDia({ hoje, tz, trabalhado }: { hoje: PunchView[]; tz
             </Pressable>
           );
         })
-      ) : (
+      ) : ajustes.length ? null : (
         <Text style={{ color: cor.texto3, padding: 14 }}>Nenhum registro hoje. Cada marcação aparece aqui, com o comprovante.</Text>
       )}
     </View>

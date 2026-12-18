@@ -40,6 +40,7 @@ import {
   receipts,
   workLocations,
   workSessions,
+  treatments,
 } from '../../db/schema.js';
 import { AuditService } from '../../common/audit.service.js';
 import type { EmployeeScope } from '../../common/auth/decorators.js';
@@ -199,6 +200,14 @@ export class PunchService {
         allowedNext: allowedNext(state),
         staleSession: stale,
         today: await punchViews(tx, todays),
+        includedToday: (
+          await tx
+            .select({ id: treatments.id, type: treatments.punchType, at: treatments.effectiveTime })
+            .from(treatments)
+            .where(and(eq(treatments.employeeId, employeeId), eq(treatments.kind, 'inclusion'), gte(treatments.effectiveTime, since), lte(treatments.effectiveTime, now)))
+        )
+          .flatMap((i) => (i.type && i.at && (localDate(i.at, timezone) === today || (session !== null && !stale && i.at >= session.startedAt)) ? [{ id: i.id, type: i.type, time: i.at.toISOString() }] : []))
+          .sort((a, b) => a.time.localeCompare(b.time)),
         locations: await this.authorizedLocations(tx, employeeId, today),
         hasActiveContract: contract !== null && emp.status === 'active',
         pendingCorrections: pending?.n ?? 0,
