@@ -18,8 +18,8 @@ export interface EspelhoPeriodo {
 const SEMANA = ['', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const SEMANA_LONGA = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
 
-const esc = (s: string | null | undefined) => (s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const dataBR = (iso: string) => iso.split('-').reverse().join('/');
+export const esc = (s: string | null | undefined) => (s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const dataBR = (iso: string) => iso.split('-').reverse().join('/');
 
 /** Duração em HH:MM (padrão de espelho de ponto). */
 function hhmm(seconds: number): string {
@@ -104,7 +104,7 @@ function colunasDoDia(d: Dia, tz: string): { celulas: string[]; demais: string[]
  * trabalhador (nome, CPF, admissão, função), horário contratual, data de emissão e período, marcações
  * registradas e tratadas (com tipo e motivo) e duração das jornadas considerando a hora noturna reduzida.
  */
-export function espelhoHtml(e: EspelhoPeriodo): string {
+export function espelhoCorpo(e: EspelhoPeriodo): string {
   const { base: t } = e;
   const tz = t.timezone;
   const dias = e.days;
@@ -173,65 +173,7 @@ export function espelhoHtml(e: EspelhoPeriodo): string {
 
   const campo = (rotulo: string, valor: string) => `<div class="campo"><span>${rotulo}</span><b>${valor}</b></div>`;
 
-  return `<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Espelho de ponto · ${esc(t.employee.fullName)} · ${esc(periodo)}</title>
-<style>
-  @page { size: A4; margin: 12mm 10mm 14mm; }
-  * { box-sizing: border-box; }
-  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #0f1c2a; font-size: 8.5pt; margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 8px; border-bottom: 2px solid #000f4b; }
-  .logo { height: 40px; width: auto; display: block; }
-  .doc { text-align: right; }
-  .titulo { font-size: 15pt; font-weight: 800; color: #000f4b; letter-spacing: .4px; }
-  .sub { color: #52606d; font-size: 8pt; margin-top: 2px; }
-  .meta { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #bcccdc; border-radius: 6px; margin-top: 8px; }
-  .meta .campo { padding: 5px 8px; border-right: 1px solid #d9e2ec; }
-  .meta .campo:last-child { border-right: 0; }
-  .campo span { display: block; font-size: 6.5pt; font-weight: 700; color: #52606d; text-transform: uppercase; letter-spacing: .5px; }
-  .campo b { font-size: 9pt; }
-  section { border: 1px solid #bcccdc; border-radius: 6px; margin-top: 8px; }
-  section > header { background: #f0f4f8; border-bottom: 1px solid #bcccdc; padding: 4px 8px; font-size: 7pt; font-weight: 700; color: #000f4b; text-transform: uppercase; letter-spacing: .6px; border-radius: 6px 6px 0 0; }
-  .grade { display: grid; gap: 0; }
-  .g4 { grid-template-columns: 2fr 1fr 1fr 1fr; }
-  .g3 { grid-template-columns: 2fr 1fr 1fr; }
-  .grade .campo { padding: 5px 8px; border-right: 1px solid #e4e9ee; border-bottom: 1px solid #e4e9ee; }
-  .cheia { grid-column: 1 / -1; }
-  h2 { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .6px; color: #000f4b; margin: 12px 0 5px; page-break-after: avoid; break-after: avoid; }
-  table { width: 100%; border-collapse: collapse; }
-  th { background: #000f4b; color: #fff; font-size: 7pt; font-weight: 700; text-align: left; padding: 4px 4px; white-space: nowrap; }
-  th.c { text-align: center; }
-  td { border-bottom: 1px solid #d9e2ec; padding: 3px 4px; vertical-align: top; }
-  tr:nth-child(even) td { background: #f6f8fa; }
-  tr.folga td { color: #829ab1; }
-  tr.alerta td.obs { color: #b45309; font-weight: 600; }
-  thead { display: table-header-group; }
-  tr { page-break-inside: avoid; }
-  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .nowrap { white-space: nowrap; }
-  .prev { font-size: 7.5pt; }
-  .mc { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .mc .hora { display: block; font-weight: 700; font-size: 8.5pt; }
-  .mc small { display: block; font-size: 5.8pt; color: #829ab1; }
-  .tag { display: inline-block; margin-left: 2px; padding: 0 2px; border: 1px solid #1d3a80; border-radius: 2px; font-size: 5.8pt; color: #1d3a80; vertical-align: 1px; }
-  .obs { font-size: 7pt; }
-  .muted { color: #829ab1; }
-  .mono { font-family: "Courier New", monospace; font-size: 7.5pt; }
-  .totais { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; }
-  .totais div { padding: 5px 8px; border-right: 1px solid #e4e9ee; border-bottom: 1px solid #e4e9ee; }
-  .totais b { display: block; font-size: 11pt; color: #000f4b; font-variant-numeric: tabular-nums; }
-  .totais span { display: block; font-size: 6.5pt; color: #52606d; text-transform: uppercase; letter-spacing: .4px; font-weight: 700; }
-  .totais i { display: block; font-style: normal; font-size: 6.3pt; color: #829ab1; }
-  .lista td { font-size: 7.5pt; }
-  .fech { margin: 0; padding-left: 16px; }
-  .legenda { font-size: 6.8pt; color: #52606d; margin-top: 4px; line-height: 1.45; }
-  .declara { margin-top: 12px; font-size: 8pt; page-break-inside: avoid; }
-  .assin { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 30px; page-break-inside: avoid; }
-  .assin div { border-top: 1px solid #0f1c2a; padding-top: 4px; text-align: center; font-size: 8pt; }
-  .rodape { margin-top: 14px; border-top: 1px solid #d9e2ec; padding-top: 5px; font-size: 6.5pt; color: #52606d; line-height: 1.45; }
-</style></head>
-<body>
+  return `
   <div class="topo">
     <img class="logo" src="${LOGO_HORIZONTAL_SVG}" alt="PontoNexo" />
     <div class="doc">
@@ -311,5 +253,79 @@ export function espelhoHtml(e: EspelhoPeriodo): string {
     Cada marcação original tem comprovante assinado, conferível pelo NSR no aplicativo ou no painel. As marcações originais nunca são alteradas:
     os ajustes aparecem em "Marcações tratadas".
   </div>
-</body></html>`;
+`;
+}
+
+/** Estilo A4 do espelho (também usado pelos outros documentos do sistema). */
+export const ESPELHO_CSS = `
+  @page { size: A4; margin: 12mm 10mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #0f1c2a; font-size: 8.5pt; margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 8px; border-bottom: 2px solid #000f4b; }
+  .logo { height: 40px; width: auto; display: block; }
+  .doc { text-align: right; }
+  .titulo { font-size: 15pt; font-weight: 800; color: #000f4b; letter-spacing: .4px; }
+  .sub { color: #52606d; font-size: 8pt; margin-top: 2px; }
+  .meta { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid #bcccdc; border-radius: 6px; margin-top: 8px; }
+  .meta .campo { padding: 5px 8px; border-right: 1px solid #d9e2ec; }
+  .meta .campo:last-child { border-right: 0; }
+  .campo span { display: block; font-size: 6.5pt; font-weight: 700; color: #52606d; text-transform: uppercase; letter-spacing: .5px; }
+  .campo b { font-size: 9pt; }
+  section { border: 1px solid #bcccdc; border-radius: 6px; margin-top: 8px; }
+  section > header { background: #f0f4f8; border-bottom: 1px solid #bcccdc; padding: 4px 8px; font-size: 7pt; font-weight: 700; color: #000f4b; text-transform: uppercase; letter-spacing: .6px; border-radius: 6px 6px 0 0; }
+  .grade { display: grid; gap: 0; }
+  .g4 { grid-template-columns: 2fr 1fr 1fr 1fr; }
+  .g3 { grid-template-columns: 2fr 1fr 1fr; }
+  .grade .campo { padding: 5px 8px; border-right: 1px solid #e4e9ee; border-bottom: 1px solid #e4e9ee; }
+  .cheia { grid-column: 1 / -1; }
+  h2 { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .6px; color: #000f4b; margin: 12px 0 5px; page-break-after: avoid; break-after: avoid; }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #000f4b; color: #fff; font-size: 7pt; font-weight: 700; text-align: left; padding: 4px 4px; white-space: nowrap; }
+  th.c { text-align: center; }
+  td { border-bottom: 1px solid #d9e2ec; padding: 3px 4px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f6f8fa; }
+  tr.folga td { color: #829ab1; }
+  tr.alerta td.obs { color: #b45309; font-weight: 600; }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .nowrap { white-space: nowrap; }
+  .prev { font-size: 7.5pt; }
+  .mc { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .mc .hora { display: block; font-weight: 700; font-size: 8.5pt; }
+  .mc small { display: block; font-size: 5.8pt; color: #829ab1; }
+  .tag { display: inline-block; margin-left: 2px; padding: 0 2px; border: 1px solid #1d3a80; border-radius: 2px; font-size: 5.8pt; color: #1d3a80; vertical-align: 1px; }
+  .obs { font-size: 7pt; }
+  .muted { color: #829ab1; }
+  .mono { font-family: "Courier New", monospace; font-size: 7.5pt; }
+  .totais { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; }
+  .totais div { padding: 5px 8px; border-right: 1px solid #e4e9ee; border-bottom: 1px solid #e4e9ee; }
+  .totais b { display: block; font-size: 11pt; color: #000f4b; font-variant-numeric: tabular-nums; }
+  .totais span { display: block; font-size: 6.5pt; color: #52606d; text-transform: uppercase; letter-spacing: .4px; font-weight: 700; }
+  .totais i { display: block; font-style: normal; font-size: 6.3pt; color: #829ab1; }
+  .lista td { font-size: 7.5pt; }
+  .fech { margin: 0; padding-left: 16px; }
+  .legenda { font-size: 6.8pt; color: #52606d; margin-top: 4px; line-height: 1.45; }
+  .declara { margin-top: 12px; font-size: 8pt; page-break-inside: avoid; }
+  .assin { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 30px; page-break-inside: avoid; }
+  .assin div { border-top: 1px solid #0f1c2a; padding-top: 4px; text-align: center; font-size: 8pt; }
+  .rodape { margin-top: 14px; border-top: 1px solid #d9e2ec; padding-top: 5px; font-size: 6.5pt; color: #52606d; line-height: 1.45; }
+`;
+
+/** Documento HTML completo, pronto para imprimir ou salvar em PDF, com uma ou mais partes (uma por funcionário). */
+export function documentoHtml(titulo: string, partes: string[], cssExtra = ''): string {
+  return `<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${esc(titulo)}</title>
+<style>${ESPELHO_CSS}
+  .parte + .parte { page-break-before: always; break-before: page; }
+${cssExtra}</style></head>
+<body>${partes.map((p) => `<div class="parte">${p}</div>`).join('')}</body></html>`;
+}
+
+/** Espelho de ponto de um funcionário e período. */
+export function espelhoHtml(e: EspelhoPeriodo): string {
+  const periodo = e.from === e.to ? dataBR(e.from) : `${dataBR(e.from)} a ${dataBR(e.to)}`;
+  return documentoHtml(`Espelho de ponto · ${e.base.employee.fullName} · ${periodo}`, [espelhoCorpo(e)]);
 }

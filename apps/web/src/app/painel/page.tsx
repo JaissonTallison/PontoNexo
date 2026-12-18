@@ -1,66 +1,75 @@
 'use client';
 import { GEO_STATUS_LABEL, PUNCH_TYPE_LABEL, type DashboardTodayRow, type DashboardView, type SetupStatus } from '@pontonexo/shared';
-import { AlertTriangle, ArrowRight, CalendarCheck, Check, ChevronRight, ClipboardCheck, Download, FileClock, ListChecks, ShieldCheck, UserCheck, UserPlus, Users } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useSession } from '@/components/session';
 import { SECAO } from '@/components/secoes';
 import { Empty, ErrorState, Loading, PageHeader } from '@/components/ui';
-import { duracao, hora, mesAnterior, mesAtual, nomeMes, plural } from '@/lib/formato';
+import { duracao, hora, nomeMes, plural } from '@/lib/formato';
 import { useResource } from '@/lib/hooks';
-
-/** Indicador com profundidade; o cartão inteiro leva à tela correspondente. */
-function Kpi({ href, icon: Icon, label, value, hint, tone = 'brand' }: { href: string; icon: typeof Users; label: string; value: number; hint: string; tone?: 'brand' | 'warn' | 'ok' }) {
-  const color = tone === 'warn' && value > 0 ? 'text-atencao' : tone === 'ok' ? 'text-acao' : 'text-marca';
-  return (
-    <Link href={href} className="cartao-3d group flex flex-col justify-between rounded-[8px] bg-card p-4 transition-transform hover:-translate-y-0.5">
-      <span className="flex items-center justify-between">
-        <span className="text-sm font-semibold text-texto-2">{label}</span>
-        <Icon size={20} className="text-marca-3" aria-hidden />
-      </span>
-      <span className={`mt-2 text-[32px] leading-none font-bold tabular ${color}`}>{value}</span>
-      <span className="mt-2 flex items-center justify-between text-xs text-texto-3">
-        {hint}
-        <ArrowRight size={14} className="opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
-      </span>
-    </Link>
-  );
-}
 
 function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="cartao-3d min-w-0 rounded-[8px] bg-card">
-      <header className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
+    <section className="min-w-0 rounded-[8px] border border-borda bg-card">
+      <header className="flex items-center justify-between gap-2 border-b border-borda px-4 py-3">
         <h2 className="text-md font-bold text-marca">{title}</h2>
         {action}
       </header>
-      <div className="px-4 pb-4">{children}</div>
+      {children}
     </section>
   );
 }
 
-const STATE: Record<DashboardTodayRow['state'], { text: string; tone: string }> = {
-  working: { text: 'Trabalhando', tone: 'text-acao' },
-  on_break: { text: 'Em pausa', tone: 'text-marca-3' },
-  done: { text: 'Encerrou o dia', tone: 'text-texto-2' },
-  absent: { text: 'Ainda não chegou', tone: 'text-atencao' },
-  off: { text: 'Folga', tone: 'text-texto-3' },
+const TONE: Record<DashboardTodayRow['state'], string> = {
+  working: 'text-acao',
+  on_break: 'text-marca-3',
+  done: 'text-texto-2',
+  absent: 'text-atencao',
+  off: 'text-texto-3',
 };
 
-/** Atalho no mesmo formato das pendências: ícone, título, explicação e seta. */
-function QuickAction({ href, icon: Icon, label, hint, download = false }: { href: string; icon: typeof Users; label: string; hint: string; download?: boolean }) {
-  const cls = 'group flex items-center gap-3 rounded-[8px] border border-borda px-3 py-3 hover:border-borda-forte hover:bg-realce';
-  const body = (
-    <>
-      <Icon size={20} className="shrink-0 text-marca-3" aria-hidden />
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold text-texto">{label}</span>
-        <span className="block text-xs text-texto-3">{hint}</span>
-      </span>
-      <ChevronRight size={18} className="shrink-0 text-texto-3 group-hover:text-marca" aria-hidden />
-    </>
+/** Local e distância da marcação, como o app mediu: "Residência · 4 m". */
+function onde(p: { locationName: string | null; geoStatus: string; distanceM: number | null }) {
+  const geo = GEO_STATUS_LABEL[p.geoStatus as keyof typeof GEO_STATUS_LABEL] ?? '';
+  if (p.geoStatus === 'outside') return `Fora da área${p.distanceM != null ? ` · ${p.distanceM} m` : ''}`;
+  if (!p.locationName) return geo;
+  return `${p.locationName}${p.distanceM != null ? ` · ${p.distanceM} m` : ''}`;
+}
+
+/** Situação de agora numa frase: o empregador entende sem abrir nada. */
+function situacao(r: DashboardTodayRow, tz: string) {
+  const desde = r.last ? hora(r.last.at, tz) : '';
+  switch (r.state) {
+    case 'working':
+      return r.last?.type === 'break_end' ? `Trabalhando · voltou às ${desde}` : `Trabalhando desde ${r.firstIn ? hora(r.firstIn, tz) : desde}`;
+    case 'on_break':
+      return `Em pausa desde ${desde}`;
+    case 'done':
+      return `Encerrou às ${desde}`;
+    case 'absent':
+      return r.expectedStart ? `Ainda não marcou · entrada prevista ${r.expectedStart}` : 'Ainda não marcou';
+    case 'off':
+      return r.expectedStart ? `Ainda não começou · entrada prevista ${r.expectedStart}` : 'Folga hoje';
+  }
+}
+
+/** Linha da lista "Para fazer agora": o que é, por que e o botão que resolve. */
+function Tarefa({ href, titulo, detalhe, cta, urgente = false }: { href: string; titulo: string; detalhe: string; cta: string; urgente?: boolean }) {
+  return (
+    <li>
+      <Link href={href} className="group flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 hover:bg-realce sm:flex-nowrap">
+        <span className="min-w-0 flex-1">
+          <span className={`block font-semibold ${urgente ? 'text-atencao' : 'text-texto'}`}>{titulo}</span>
+          <span className="block text-sm text-texto-3">{detalhe}</span>
+        </span>
+        <span className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[8px] border border-borda-forte px-3 text-sm font-semibold text-marca group-hover:border-marca">
+          {cta}
+          <ChevronRight size={16} aria-hidden />
+        </span>
+      </Link>
+    </li>
   );
-  return <li>{download ? <a href={href} className={cls}>{body}</a> : <Link href={href} className={cls}>{body}</Link>}</li>;
 }
 
 const MISSING_LABEL: Record<SetupStatus['pending'][number]['missing'][number], string> = {
@@ -93,7 +102,7 @@ function FirstSteps({ setup, canWrite }: { setup: SetupStatus; canWrite: boolean
   const next = steps.findIndex((s) => !s.done);
   const done = steps.filter((s) => s.done).length;
   return (
-    <section className="cartao-3d rounded-[8px] bg-card p-4" aria-labelledby="primeiros-passos">
+    <section className="rounded-[8px] border border-borda bg-card p-4" aria-labelledby="primeiros-passos">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="primeiros-passos" className="text-md font-bold text-marca">
           Primeiros passos
@@ -127,155 +136,104 @@ function FirstSteps({ setup, canWrite }: { setup: SetupStatus; canWrite: boolean
   );
 }
 
-export default function VisaoGeral() {
+export default function Hoje() {
   const { me, can } = useSession();
   const tz = me.timezone;
   const { data, error, loading, reload } = useResource<DashboardView>('/dashboard');
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorState message={error?.message ?? 'Erro ao carregar.'} onRetry={reload} />;
 
-  const working = data.today.filter((r) => r.state === 'working' || r.state === 'on_break').length;
-  const pend = [
-    { n: data.pendingCorrections, href: '/painel/revisar?aba=ajustes', icon: ListChecks, title: plural(data.pendingCorrections, 'pedido de ajuste', 'pedidos de ajuste'), hint: 'Aguardando sua decisão', cta: 'Decidir' },
-    { n: data.openAlerts, href: '/painel/revisar?aba=ocorrencias', icon: AlertTriangle, title: plural(data.openAlerts, 'ocorrência em marcação', 'ocorrências em marcações'), hint: 'Revisão humana, sem penalidade automática', cta: 'Revisar' },
-    { n: data.awaitingEmployee, href: '/painel/revisar?aba=ajustes', icon: UserCheck, title: plural(data.awaitingEmployee, 'proposta aguardando funcionário', 'propostas aguardando funcionário'), hint: 'Depende da concordância do funcionário', cta: 'Ver' },
-    { n: data.openDataRequests, href: '/painel/privacidade', icon: ShieldCheck, title: plural(data.openDataRequests, 'pedido de titular de dados', 'pedidos de titulares de dados'), hint: 'LGPD: prazo de 15 dias', cta: 'Responder' },
-  ].filter((p) => p.n > 0);
+  const tarefas: Array<{ href: string; titulo: string; detalhe: string; cta: string; urgente?: boolean }> = [];
+  if (data.pendingCorrections)
+    tarefas.push({ href: '/painel/revisar?aba=ajustes', titulo: plural(data.pendingCorrections, 'pedido de ajuste do app', 'pedidos de ajuste do app'), detalhe: 'O funcionário pediu para incluir ou corrigir uma marcação. Só vale com a sua aprovação.', cta: 'Decidir', urgente: true });
+  if (data.openAlerts)
+    tarefas.push({ href: '/painel/revisar?aba=ocorrencias', titulo: plural(data.openAlerts, 'marcação fora do comum', 'marcações fora do comum'), detalhe: 'Fora da área, sem internet ou com hora diferente. A marcação vale; registre a sua análise.', cta: 'Revisar' });
+  if (data.unclosed && can('closings.manage'))
+    tarefas.push({ href: '/painel/fechamento', titulo: `Fechar ${nomeMes(data.unclosed.month).toLowerCase()}`, detalhe: `${plural(data.unclosed.employees, 'funcionário sem fechamento', 'funcionários sem fechamento')}. Fechar guarda o espelho e pede a ciência no app.`, cta: 'Fechar o mês' });
+  if (data.awaitingAcknowledgement)
+    tarefas.push({ href: '/painel/fechamento', titulo: plural(data.awaitingAcknowledgement, 'mês fechado sem ciência', 'meses fechados sem ciência'), detalhe: 'O funcionário ainda não confirmou no app que conferiu o espelho.', cta: 'Ver' });
+  if (data.awaitingEmployee)
+    tarefas.push({ href: '/painel/revisar?aba=ajustes', titulo: plural(data.awaitingEmployee, 'proposta sua aguardando o funcionário', 'propostas suas aguardando o funcionário'), detalhe: 'Vale quando ele concordar no app.', cta: 'Ver' });
+  if (data.openDataRequests)
+    tarefas.push({ href: '/painel/privacidade', titulo: plural(data.openDataRequests, 'pedido sobre dados pessoais', 'pedidos sobre dados pessoais'), detalhe: 'LGPD: responda em até 15 dias.', cta: 'Responder' });
 
   return (
     <div className="space-y-5">
       <div>
-        <PageHeader title="Início" {...SECAO.inicio} />
+        <PageHeader title="Hoje" {...SECAO.inicio} />
         {data.clockStatus !== 'synced' ? <p className="text-sm text-atencao">{data.clockStatus === 'drift' ? 'Relógio do servidor com defasagem: as marcações seguem registradas e sinalizadas.' : 'Sincronização do relógio em verificação.'}</p> : null}
       </div>
 
       <FirstSteps setup={data.setup} canWrite={can('employees.write')} />
 
-      {data.unclosed && can('closings.manage') ? (
-        <Link href="/painel/fechamento" className="cartao-3d flex flex-wrap items-center gap-3 rounded-[8px] bg-card px-4 py-3 hover:bg-realce">
-          <CalendarCheck size={22} className="shrink-0 text-marca-3" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block font-bold text-texto first-letter:uppercase">{nomeMes(data.unclosed.month)} ainda não foi fechado</span>
-            <span className="block text-sm text-texto-3">{plural(data.unclosed.employees, 'funcionário sem fechamento', 'funcionários sem fechamento')}. Feche para guardar o espelho e liberar a ciência no app.</span>
-          </span>
-          <span className="inline-flex h-9 items-center rounded-[8px] bg-marca px-4 text-sm font-semibold text-white">Fechar o mês</span>
-        </Link>
-      ) : null}
+      <Panel title="Para fazer agora" action={tarefas.length ? <span className="text-sm font-semibold text-texto-3 tabular">{tarefas.length}</span> : null}>
+        {tarefas.length ? (
+          <ul className="divide-y divide-borda">
+            {tarefas.map((t) => (
+              <Tarefa key={t.titulo} {...t} />
+            ))}
+          </ul>
+        ) : (
+          <p className="flex items-center gap-2 px-4 py-4 text-sm text-texto-2">
+            <Check size={18} className="text-acao" aria-hidden />
+            Tudo em dia. Pedidos do app e marcações fora do comum aparecem aqui.
+          </p>
+        )}
+      </Panel>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Kpi href="/painel/funcionarios" icon={Users} label="Em jornada agora" value={working} hint={`de ${plural(data.activeEmployees, 'funcionário ativo', 'funcionários ativos')}`} tone="ok" />
-        <Kpi href="/painel/marcacoes" icon={FileClock} label="Marcações hoje" value={data.punchesToday} hint="Ver todas as marcações" />
-        <Kpi href="/painel/revisar?aba=ajustes" icon={ListChecks} label="Pedidos de ajuste" value={data.pendingCorrections} hint={data.pendingCorrections ? 'Aguardando sua decisão' : 'Nada para decidir'} tone="warn" />
-        <Kpi href="/painel/revisar?aba=ocorrencias" icon={AlertTriangle} label="Ocorrências abertas" value={data.openAlerts} hint={data.openAlerts ? 'Para revisar' : 'Nada para revisar'} tone="warn" />
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
-        <Panel title="Hoje, por funcionário" action={<Link href="/painel/fechamento" className="text-sm font-semibold text-marca-3 hover:text-marca">Folha do mês</Link>}>
+      <div className="grid gap-5 xl:grid-cols-[3fr_2fr]">
+        <Panel title="Funcionários hoje" action={<Link href="/painel/funcionarios" className="text-sm font-semibold text-marca-3 hover:text-marca">Todos</Link>}>
           {data.today.length ? (
-            <>
-            <ul className="space-y-2 md:hidden">
+            <ul className="divide-y divide-borda">
               {data.today.map((r) => (
                 <li key={r.employeeId}>
-                  <Link href={`/painel/funcionarios/${r.employeeId}`} className="block rounded-[8px] border border-borda px-3 py-2.5 hover:bg-realce">
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-texto">{r.fullName}</span>
-                      <span className={`text-sm font-semibold ${STATE[r.state].tone}`}>{STATE[r.state].text}</span>
-                    </span>
-                    <span className="mt-0.5 block text-sm text-texto-3 tabular">
-                      Entrada {r.firstIn ? hora(r.firstIn, tz) : '—'} · {r.workedSeconds ? duracao(r.workedSeconds) : '0h'}
-                      {r.expectedSeconds ? ` de ${duracao(r.expectedSeconds)}` : ''}
-                      {r.alerts ? <span className="font-semibold text-atencao"> · {plural(r.alerts, 'ocorrência', 'ocorrências')}</span> : null}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[520px] text-sm">
-                <thead>
-                  <tr className="border-b border-borda text-left text-texto-3">
-                    <th className="px-3 py-2 font-semibold">Funcionário</th>
-                    <th className="px-3 py-2 font-semibold">Situação</th>
-                    <th className="px-3 py-2 font-semibold">Entrada</th>
-                    <th className="px-3 py-2 text-right font-semibold">Horas hoje</th>
-                    <th className="px-3 py-2 text-right font-semibold">Ocorrências</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.today.map((r) => (
-                    <tr key={r.employeeId} className="border-b border-borda last:border-0 even:bg-zebra hover:bg-realce">
-                      <td className="px-3 py-2.5">
-                        <Link href={`/painel/funcionarios/${r.employeeId}`} className="font-semibold text-texto hover:underline">
-                          {r.fullName}
-                        </Link>
-                      </td>
-                      <td className={`px-3 py-2.5 font-semibold whitespace-nowrap ${STATE[r.state].tone}`}>{STATE[r.state].text}</td>
-                      <td className="px-3 py-2.5 font-semibold tabular">{r.firstIn ? hora(r.firstIn, tz) : '—'}</td>
-                      <td className="px-3 py-2.5 text-right whitespace-nowrap tabular">
-                        <span className="font-semibold">{r.workedSeconds ? duracao(r.workedSeconds) : '—'}</span>
-                        {r.expectedSeconds ? <span className="block text-xs text-texto-3">de {duracao(r.expectedSeconds)}</span> : null}
-                      </td>
-                      <td className={`px-3 py-2.5 text-right font-semibold tabular ${r.alerts ? 'text-atencao' : 'text-texto-3'}`}>{r.alerts || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            </>
-          ) : (
-            <Empty title="Nenhum funcionário ativo" action={<Link href="/painel/funcionarios/novo" className="font-semibold text-acao underline">Cadastrar funcionário</Link>} />
-          )}
-        </Panel>
-
-        <Panel title="Pendências">
-          {pend.length ? (
-            <ul className="space-y-2">
-              {pend.map((p) => (
-                <li key={p.href + p.title}>
-                  <Link href={p.href} className="group flex items-center gap-3 rounded-[8px] border border-borda px-3 py-3 hover:border-borda-forte hover:bg-realce">
-                    <p.icon size={20} className="shrink-0 text-marca-3" aria-hidden />
+                  <Link href={`/painel/funcionarios/${r.employeeId}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-realce sm:flex-nowrap">
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold text-texto">{p.title}</span>
-                      <span className="block text-xs text-texto-3">{p.hint}</span>
+                      <span className="block font-semibold text-texto">{r.fullName}</span>
+                      <span className={`block text-sm font-semibold ${TONE[r.state]}`}>{situacao(r, tz)}</span>
+                      {r.last ? (
+                        <span className="block text-xs text-texto-3">
+                          Última: {PUNCH_TYPE_LABEL[r.last.type as keyof typeof PUNCH_TYPE_LABEL]} · {onde(r.last)}
+                          {r.last.offline ? ' · feita sem internet' : ''}
+                        </span>
+                      ) : null}
                     </span>
-                    <span className="inline-flex h-8 items-center rounded-[8px] bg-marca px-3 text-sm font-semibold text-white">{p.cta}</span>
+                    <span className="shrink-0 text-right tabular">
+                      <span className="block font-bold text-texto">{r.workedSeconds ? duracao(r.workedSeconds) : '—'}</span>
+                      <span className="block text-xs text-texto-3">{r.expectedSeconds ? `de ${duracao(r.expectedSeconds)}` : 'sem jornada hoje'}</span>
+                      {r.alerts ? <span className="block text-xs font-semibold text-atencao">{plural(r.alerts, 'ocorrência', 'ocorrências')}</span> : null}
+                    </span>
                   </Link>
                 </li>
               ))}
             </ul>
           ) : (
-            <Empty title="Tudo em dia" description="Correções, ocorrências e pedidos de dados aparecem aqui." />
+            <Empty title="Nenhum funcionário ativo" action={can('employees.write') ? <Link href="/painel/funcionarios/novo" className="font-semibold text-acao underline">Cadastrar funcionário</Link> : undefined} />
           )}
         </Panel>
-      </div>
 
-      <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
         <Panel title="Últimas marcações" action={<Link href="/painel/marcacoes" className="text-sm font-semibold text-marca-3 hover:text-marca">Ver todas</Link>}>
           {data.recentPunches.length ? (
             <ul className="divide-y divide-borda">
               {data.recentPunches.map((p) => (
-                <li key={p.id} className="flex items-center gap-3 py-2.5 text-sm">
+                <li key={p.id} className="flex gap-3 px-4 py-2.5 text-sm">
                   <span className="w-12 shrink-0 font-bold text-marca tabular">{hora(p.serverTime, tz)}</span>
-                  <span className="min-w-0 flex-1 truncate">
-                    <span className="font-semibold">{p.employeeName}</span> <span className="text-texto-3">· {PUNCH_TYPE_LABEL[p.type as keyof typeof PUNCH_TYPE_LABEL]}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">
+                      <span className="font-semibold">{p.employeeName}</span> <span className="text-texto-3">· {PUNCH_TYPE_LABEL[p.type as keyof typeof PUNCH_TYPE_LABEL]}</span>
+                    </span>
+                    <span className={`block text-xs ${p.hasAlerts ? 'font-semibold text-atencao' : 'text-texto-3'}`}>
+                      {onde(p)}
+                      {p.offline ? ' · sem internet' : ''}
+                    </span>
+                    {p.justification ? <span className="block text-xs text-texto-2">Motivo: {p.justification}</span> : null}
                   </span>
-                  <span className={`shrink-0 text-xs font-semibold ${p.hasAlerts ? 'text-atencao' : 'text-texto-3'}`}>{p.hasAlerts ? 'Com ocorrência' : GEO_STATUS_LABEL[p.geoStatus as keyof typeof GEO_STATUS_LABEL]}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <Empty title="Nenhuma marcação ainda" />
+            <Empty title="Nenhuma marcação ainda" description="As marcações feitas no app aparecem aqui na hora." />
           )}
-        </Panel>
-
-        <Panel title="Atalhos">
-          <ul className="space-y-2">
-            {can('employees.write') ? <QuickAction href="/painel/funcionarios/novo" icon={UserPlus} label="Cadastrar funcionário" hint="Passo a passo com dados, contrato, horário e local" /> : null}
-            <QuickAction href="/painel/fechamento" icon={ClipboardCheck} label="Folha e fechamento do mês" hint="Resumo de todos e fechamento de uma vez" />
-            {can('exports.run') ? (
-              <QuickAction href={`/api/exports/summary.csv?month=${mesAnterior(mesAtual(tz))}`} icon={Download} label="Exportar o mês passado" hint="Planilha (CSV) para o contador" download />
-            ) : null}
-          </ul>
         </Panel>
       </div>
     </div>

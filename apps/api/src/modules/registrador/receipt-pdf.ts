@@ -1,22 +1,40 @@
 import PDFDocument from 'pdfkit';
 import { formatCpf, GEO_STATUS_LABEL, PUNCH_TYPE_LABEL, type ReceiptView } from '@pontonexo/shared';
+import { LOGO_HORIZONTAL_PNG } from '../tratamento/marca.js';
 
 /** PDF A4 do comprovante, gerado no servidor (mesmo conteúdo do documento formal da tela). */
 export function receiptPdf(r: ReceiptView): Promise<Buffer> {
-  const p = r.payload;
-  const [date, time] = p.localTime.split(' ');
-  const doc = new PDFDocument({ size: 'A4', margin: 48, info: { Title: `Comprovante de ponto NSR ${p.nsr}`, Author: 'PontoNexo', Creator: 'PontoNexo' } });
+  return receiptsPdf([r], `Comprovante de ponto NSR ${r.payload.nsr}`);
+}
+
+/** Vários comprovantes num só PDF, um por página (ex.: todos os do mês de um funcionário). */
+export function receiptsPdf(list: ReceiptView[], title: string): Promise<Buffer> {
+  const doc = new PDFDocument({ size: 'A4', margin: 48, autoFirstPage: false, info: { Title: title, Author: 'PontoNexo', Creator: 'PontoNexo' } });
   const chunks: Buffer[] = [];
   doc.on('data', (c: Buffer) => chunks.push(c));
   const done = new Promise<Buffer>((resolve) => doc.on('end', () => resolve(Buffer.concat(chunks))));
+  for (const r of list) {
+    doc.addPage();
+    drawReceipt(doc, r);
+  }
+  if (!list.length) {
+    doc.addPage();
+    doc.font('Helvetica').fontSize(11).fillColor('#52606D').text('Nenhuma marcação no período escolhido.', 48, 120);
+  }
+  doc.end();
+  return done;
+}
 
+function drawReceipt(doc: PDFKit.PDFDocument, r: ReceiptView) {
+  const p = r.payload;
+  const [date, time] = p.localTime.split(' ');
   const W = doc.page.width - 96;
   const navy = '#000F4B';
   const gray = '#52606D';
 
   doc.fillColor(navy).font('Helvetica-Bold').fontSize(15).text('COMPROVANTE DE REGISTRO DE PONTO', { continued: false });
   doc.font('Helvetica').fontSize(9).fillColor(gray).text(`do Trabalhador · nº ${String(p.nsr).padStart(9, '0')}`);
-  doc.font('Helvetica-Bold').fontSize(11).fillColor(navy).text('PontoNexo', 48, 48, { width: W, align: 'right' });
+  doc.image(LOGO_HORIZONTAL_PNG, 48 + W - 120, 44, { width: 120 });
   doc.moveTo(48, 92).lineTo(48 + W, 92).lineWidth(1.5).strokeColor(navy).stroke();
 
   // resumo em quatro caixas
@@ -71,6 +89,4 @@ export function receiptPdf(r: ReceiptView): Promise<Buffer> {
   doc.text(`Assinatura ${r.algorithm} (chave ${r.keyId}): ${r.signature}`, { width: W - 24 });
 
   doc.font('Helvetica').fontSize(7).fillColor(gray).text(`${p.system.name} ${p.system.version} · ${p.system.modality}. Assinatura eletrônica do próprio sistema; não é certificado ICP-Brasil.`, 48, y + 112, { width: W });
-  doc.end();
-  return done;
 }

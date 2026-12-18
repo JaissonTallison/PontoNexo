@@ -89,6 +89,12 @@ export const timesheetPeriodQuery = z
   .refine((q) => q.from <= q.to, { message: 'A data inicial precisa ser antes da final.', path: ['to'] })
   .refine((q) => (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 <= 62, { message: 'Escolha um período de até 62 dias.', path: ['to'] });
 
+/** Período e funcionário dos documentos do empregador (sem funcionário: todos os ativos). */
+export const documentQuery = z
+  .object({ from: isoDate, to: isoDate, employeeId: uuid.optional() })
+  .refine((q) => q.from <= q.to, { message: 'A data inicial precisa ser antes da final.', path: ['to'] })
+  .refine((q) => (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 <= 62, { message: 'Escolha um período de até 62 dias.', path: ['to'] });
+
 export interface TimesheetView {
   employee: { id: string; fullName: string; cpfMasked: string; cpf: string; jobRole: string | null };
   employer: { name: string; displayName: string; document: string; address: string | null };

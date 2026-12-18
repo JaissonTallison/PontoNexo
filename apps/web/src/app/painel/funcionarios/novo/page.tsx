@@ -260,7 +260,7 @@ export default function NovoFuncionario() {
       {step === 3 && employeeId ? (
         <StepCard
           title="Onde pode marcar o ponto"
-          intro="A marcação fora destes locais continua aceita, mas aparece em Para revisar."
+          intro="A marcação fora destes locais continua aceita, mas aparece em Para decidir."
           error={st.error}
           footer={
             <>

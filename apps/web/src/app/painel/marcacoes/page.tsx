@@ -28,7 +28,7 @@ export default function Marcacoes() {
 
   return (
     <div>
-      <PageHeader {...SECAO.marcacoes} title="Marcações" back={{ href: '/painel', label: 'Início' }} />
+      <PageHeader {...SECAO.marcacoes} title="Marcações" back={{ href: '/painel', label: 'Hoje' }} />
       <Card>
         <Toolbar>
           <div className="w-full sm:w-64">

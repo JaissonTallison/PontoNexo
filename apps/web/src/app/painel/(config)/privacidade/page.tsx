@@ -25,7 +25,7 @@ export default function Privacidade() {
 
   return (
     <div className="space-y-4">
-      <PageHeader {...SECAO.privacidade} title="Privacidade (LGPD)" back={{ href: '/painel', label: 'Início' }} alert={overdue ? `${plural(overdue, 'pedido vencido', 'pedidos vencidos')} sem resposta` : null} />
+      <PageHeader {...SECAO.privacidade} title="Privacidade (LGPD)" alert={overdue ? `${plural(overdue, 'pedido vencido', 'pedidos vencidos')} sem resposta` : null} />
       {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
       <Card title="Pedidos dos titulares">
         {reqs.loading && !reqs.data ? <Loading /> : reqs.error ? <ErrorState message={reqs.error.message} onRetry={reqs.reload} /> : !reqs.data?.length ? (

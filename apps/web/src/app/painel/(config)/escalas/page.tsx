@@ -65,7 +65,7 @@ export default function Escalas() {
 
   return (
     <div>
-      <PageHeader {...SECAO.escalas} title="Horários e feriados" back={{ href: '/painel', label: 'Início' }} actions={can('schedules.write') && tab === 'escalas' ? <Button onClick={() => setOpen(true)}><CalendarPlus size={18} aria-hidden /> Nova escala</Button> : null} />
+      <PageHeader {...SECAO.escalas} title="Horários e feriados" actions={can('schedules.write') && tab === 'escalas' ? <Button onClick={() => setOpen(true)}><CalendarPlus size={18} aria-hidden /> Nova escala</Button> : null} />
       <div className="mb-4">
         <Segmented label="Seção" value={tab} onChange={setTab} options={[{ value: 'escalas', label: 'Escalas' }, { value: 'feriados', label: 'Feriados' }]} />
       </div>

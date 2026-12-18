@@ -178,7 +178,5 @@ await owner.end();
 
 console.log(`Seed concluído. Acesso (senha ${SENHA}):
   titular@pontonexo.local  — empregadora (painel)
-  gestor@pontonexo.local   — gestor delegado
-  contador@pontonexo.local — contador (somente leitura)
   maria@pontonexo.local    — funcionária (app)
   jose@pontonexo.local     — funcionário 12x36 (app)`);

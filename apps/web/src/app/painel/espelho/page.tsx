@@ -62,7 +62,7 @@ function Espelho() {
       <div className="print:hidden">
       <PageHeader {...SECAO.espelho}
         title="Espelho por funcionário"
-        back={{ href: '/painel/fechamento', label: 'Folha do mês' }}
+        back={{ href: '/painel/documentos', label: 'Documentos' }}
         actions={
           employeeId && sheet.data ? (
             <>

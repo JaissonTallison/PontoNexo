@@ -42,7 +42,7 @@ export default function Configuracoes() {
 
   return (
     <div>
-      <PageHeader {...SECAO.configuracoes} title="Dados da casa" back={{ href: '/painel', label: 'Início' }} />
+      <PageHeader {...SECAO.configuracoes} title="Dados da casa" />
       {msg ? (
         <div className="mb-3">
           <Notice tone={msg.tone}>{msg.text}</Notice>

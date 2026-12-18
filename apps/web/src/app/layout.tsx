@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { RegisterServiceWorker } from '@/components/sw';
+import { VersaoProvider } from '@/components/versao';
+import { version } from '../../package.json';
 import './globals.css';
 
 const plex = IBM_Plex_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-plex', display: 'swap' });
@@ -29,7 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR" className={`${plex.variable} ${plexMono.variable}`}>
       <body>
-        {children}
+        <VersaoProvider versao={version}>{children}</VersaoProvider>
         <RegisterServiceWorker />
       </body>
     </html>

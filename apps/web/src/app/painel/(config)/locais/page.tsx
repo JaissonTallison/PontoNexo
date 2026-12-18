@@ -63,7 +63,7 @@ function PunchRule() {
     }
   };
   const options = [
-    { value: false, title: 'Também fora, com justificativa (recomendado)', hint: 'O app aceita a marcação fora da área, mas o funcionário explica o motivo e você revisa em Revisar › Ocorrências. Nenhum horário trabalhado fica sem registro.' },
+    { value: false, title: 'Também fora, com justificativa (recomendado)', hint: 'O app aceita a marcação fora da área, mas o funcionário explica o motivo e você revisa em Para decidir. Nenhum horário trabalhado fica sem registro.' },
     { value: true, title: 'Só dentro da área do local', hint: 'O app só deixa marcar perto do local, dentro do raio que você definir. Fora disso, o funcionário pede ajuste em Pedidos. Tem risco jurídico: leia o aviso antes de ativar.' },
   ];
   return (
@@ -161,7 +161,6 @@ export default function Locais() {
     <div>
       <PageHeader {...SECAO.locais}
         title="Casa e locais"
-        back={{ href: '/painel', label: 'Início' }}
         actions={
           can('locations.write') ? (
             <Button

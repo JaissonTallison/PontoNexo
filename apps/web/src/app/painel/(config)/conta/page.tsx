@@ -7,7 +7,7 @@ import { SECAO } from '@/components/secoes';
 export default function Conta() {
   return (
     <div className="max-w-[720px] space-y-4">
-      <PageHeader {...SECAO.conta} title="Minha conta" back={{ href: '/painel', label: 'Início' }} />
+      <PageHeader {...SECAO.conta} title="Minha conta" />
       <EmployerNotices />
       <AccountPanel />
     </div>

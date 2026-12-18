@@ -44,7 +44,7 @@ export default function Ajuda() {
       <PageHeader
         title="Ajuda e explicações"
         description="Como funciona cada tela do painel."
-        back={{ href: '/painel', label: 'Início' }}
+        back={{ href: '/painel', label: 'Hoje' }}
       />
       <div className="grid gap-4 xl:grid-cols-2">
         {GRUPOS.map((g) => (

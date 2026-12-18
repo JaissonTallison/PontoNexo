@@ -38,3 +38,13 @@ Erros: `{ statusCode, code, message, fields? }`.
 - Conteúdo (Portaria MTP 671/2021, art. 84): logo do PontoNexo (`src/modules/tratamento/marca.ts`, gerado de `brand/svg/logo-horizontal`); período, data de emissão e fuso; empregador doméstico (nome, CPF, natureza, local de prestação do serviço); trabalhador (nome, CPF, função, data de admissão); contrato (regime, jornada semanal, compensação, horário contratual); marcações por dia em pares Entrada/Saída com o NSR de cada uma (I = incluída, D = desconsiderada); jornada com o acréscimo da hora noturna reduzida, noturno, extra e débito; 12 totais; marcações tratadas com tipo, motivo e quem aprovou; fechamento e ciência; declaração de conferência, local e data e assinaturas; base legal no rodapé.
 - O painel (Espelho por funcionário › "Espelho para imprimir") abre o mesmo documento do mês; o antigo layout de impressão do painel foi removido.
 - O app transforma o HTML em PDF no celular (`expo-print`) para compartilhar (`expo-sharing`) ou imprimir; o nome do arquivo é `espelho-ponto-<nome>-<período>.pdf` (`expo-file-system`).
+
+## Documentos do empregador (18/12/2026)
+
+Todas as rotas pedem `from` e `to` (AAAA-MM-DD, de 1 a 62 dias) e aceitam `employeeId`; sem ele, saem todos os funcionários ativos. Respondem com o cabeçalho `Content-Security-Policy` de documento (sem scripts).
+- `GET /documents/timesheets` (`timesheets.read`): espelho de ponto em HTML A4, um funcionário por folha.
+- `GET /documents/punches` (`punches.read`): relatório de marcações em HTML A4 paisagem: NSR, data e hora, tipo, local, distância e precisão, origem (online ou sem internet, com a hora de recebimento), situação (válida ou desconsiderada), código do comprovante, justificativa e ocorrências; depois as marcações incluídas por ajuste e a verificação da cadeia de integridade.
+- `GET /documents/receipts.pdf` (`punches.read`): comprovantes assinados do período num PDF, um por página, com o logo. Até 400 comprovantes por arquivo (acima disso, 422 `TOO_MANY`).
+- `GET /documents/agreements/:employeeId` (`employees.read`): acordo escrito do contrato (compensação ou banco de horas da LC 150, art. 2º; 12x36, art. 10; viagem, art. 11; redução do intervalo, art. 13), preenchido com os dados do contrato, com assinaturas e duas testemunhas. 422 `NO_CONTRACT` sem contrato e `NO_AGREEMENT` quando o contrato não tem nada que exija acordo escrito.
+- `GET /dashboard` passou a trazer, por funcionário, `expectedStart` e `last` (última marcação com local, distância e se foi sem internet); nas últimas marcações, `locationName`, `distanceM`, `offline` e `justification`; e `awaitingAcknowledgement` (meses fechados sem a ciência do funcionário).
+

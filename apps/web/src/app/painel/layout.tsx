@@ -2,23 +2,14 @@
 import type { Permission } from '@pontonexo/shared';
 import { ROLE_LABEL } from '@pontonexo/shared';
 import {
-  CalendarDays,
-  ClipboardCheck,
-  FileClock,
-  FileSearch,
   Gauge,
   ListChecks,
-  MapPin,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
-  ShieldCheck,
   FileText,
-  ChevronRight,
   ALargeSmall,
-  Siren,
-  Bell,
   ChevronDown,
   LogOut,
   User,
@@ -34,7 +25,9 @@ import { useResource, useServerClock } from '@/lib/hooks';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { BuscaGlobal } from '@/components/busca-global';
 import { SessionProvider, useSession } from '@/components/session';
+import { useVersao } from '@/components/versao';
 import { Empty } from '@/components/ui';
 
 interface NavItem {
@@ -42,36 +35,25 @@ interface NavItem {
   label: string;
   icon: typeof Gauge;
   perm: Permission;
+  /** outras telas que pertencem a este item (o item fica marcado nelas) */
+  also?: string[];
   /** número de pendências mostrado ao lado do item */
   badge?: (b: DashboardBadges) => number;
 }
 
-/** Menu em linguagem do dia a dia, na ordem em que o empregador usa. */
-const GROUPS: Array<{ title: string; items: NavItem[] }> = [
+/** Cinco itens, na linguagem do dia a dia: o que acontece hoje, quem trabalha, o que decidir, o que imprimir e como configurar. */
+const NAV: NavItem[] = [
+  { href: '/painel', label: 'Hoje', icon: Gauge, perm: 'employer.read', also: ['/painel/marcacoes'] },
+  { href: '/painel/funcionarios', label: 'Funcionários', icon: Users, perm: 'employees.read' },
+  { href: '/painel/revisar', label: 'Para decidir', icon: ListChecks, perm: 'punches.read', also: ['/painel/correcoes', '/painel/ocorrencias'], badge: (b) => b.pendingCorrections + b.openAlerts },
+  { href: '/painel/documentos', label: 'Documentos', icon: FileText, perm: 'timesheets.read', also: ['/painel/fechamento', '/painel/espelho'] },
   {
-    title: 'Dia a dia',
-    items: [
-      { href: '/painel', label: 'Início', icon: Gauge, perm: 'employer.read' },
-      { href: '/painel/funcionarios', label: 'Funcionários', icon: Users, perm: 'employees.read' },
-      { href: '/painel/marcacoes', label: 'Marcações', icon: FileClock, perm: 'punches.read' },
-      { href: '/painel/revisar', label: 'Para revisar', icon: ListChecks, perm: 'punches.read', badge: (b) => b.pendingCorrections + b.openAlerts },
-    ],
-  },
-  {
-    title: 'Fim do mês',
-    items: [
-      { href: '/painel/fechamento', label: 'Folha do mês', icon: ClipboardCheck, perm: 'timesheets.read' },
-      { href: '/painel/espelho', label: 'Espelho por funcionário', icon: FileText, perm: 'timesheets.read' },
-    ],
-  },
-  {
-    title: 'Configurar',
-    items: [
-      { href: '/painel/locais', label: 'Casa e locais', icon: MapPin, perm: 'employees.read' },
-      { href: '/painel/escalas', label: 'Horários e feriados', icon: CalendarDays, perm: 'employees.read' },
-      { href: '/painel/configuracoes', label: 'Dados da casa', icon: Settings, perm: 'settings.manage' },
-      { href: '/painel/privacidade', label: 'Privacidade (LGPD)', icon: ShieldCheck, perm: 'privacy.manage', badge: (b) => b.overdueDataRequests },
-    ],
+    href: '/painel/locais',
+    label: 'Configurações',
+    icon: Settings,
+    perm: 'employees.read',
+    also: ['/painel/escalas', '/painel/configuracoes', '/painel/privacidade', '/painel/conta'],
+    badge: (b) => b.overdueDataRequests,
   },
 ];
 
@@ -105,8 +87,8 @@ function useBigText() {
   return { big, toggle };
 }
 
-/** Barra superior: empregador, data e hora oficial, sino de pendências e menu do usuário. */
-function TopBar({ onMenu, collapsed, badges }: { onMenu: () => void; collapsed: boolean; badges: DashboardBadges | null }) {
+/** Barra superior: empregador, data, hora oficial e menu do usuário (pendências ficam no menu e na tela Hoje). */
+function TopBar({ onMenu, collapsed }: { onMenu: () => void; collapsed: boolean }) {
   const { me } = useSession();
   const router = useRouter();
   const path = usePathname();
@@ -114,17 +96,14 @@ function TopBar({ onMenu, collapsed, badges }: { onMenu: () => void; collapsed: 
   const time = useResource<TimeView>('/time');
   const { now } = useServerClock(time.data?.serverTime ?? null);
   const text = useBigText();
-  const [bellOpen, setBellOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    setBellOpen(false);
     setUserOpen(false);
   }, [path]);
   useEffect(() => {
     const close = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) {
-        setBellOpen(false);
         setUserOpen(false);
       }
     };
@@ -132,15 +111,6 @@ function TopBar({ onMenu, collapsed, badges }: { onMenu: () => void; collapsed: 
     return () => document.removeEventListener('mousedown', close);
   }, []);
 
-  const b = badges;
-  const items = b
-    ? [
-        { n: b.pendingCorrections, text: b.pendingCorrections === 1 ? 'pedido de ajuste para decidir' : 'pedidos de ajuste para decidir', href: '/painel/revisar?aba=ajustes' },
-        { n: b.openAlerts, text: b.openAlerts === 1 ? 'ocorrência para revisar' : 'ocorrências para revisar', href: '/painel/revisar?aba=ocorrencias' },
-        { n: b.overdueDataRequests, text: b.overdueDataRequests === 1 ? 'pedido LGPD vencido' : 'pedidos LGPD vencidos', href: '/painel/privacidade' },
-      ].filter((i) => i.n > 0)
-    : [];
-  const total = items.reduce((a, i) => a + i.n, 0);
   const clock = time.data?.clockStatus;
   const longDate = new Intl.DateTimeFormat('pt-BR', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }).format(now);
   const initials = me.user.name.replace(/\(.*?\)/g, '').trim().split(/\s+/).map((p) => p[0] ?? '').slice(0, 2).join('').toUpperCase();
@@ -160,66 +130,20 @@ function TopBar({ onMenu, collapsed, badges }: { onMenu: () => void; collapsed: 
         </div>
       </div>
 
-      <div className="flex items-center gap-1 sm:gap-3">
+      <div className="flex min-w-0 flex-1 justify-end md:min-w-[220px] md:justify-center md:px-2 lg:px-4">
+        <BuscaGlobal />
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1 sm:gap-3">
         <div className="hidden border-r border-borda pr-4 text-right sm:block" title={clock === 'synced' ? 'Relógio do servidor conferido com a hora oficial (NTP.br)' : 'Sincronização do relógio em verificação'}>
           <p className="text-lg leading-none font-bold text-marca tabular">{hora(now.toISOString(), tz, true)}</p>
-          <p className={`mt-0.5 text-xs ${clock === 'synced' ? 'text-texto-3' : 'text-atencao'}`}>{clock === 'synced' ? 'Hora oficial sincronizada' : clock === 'drift' ? 'Relógio com defasagem' : 'Relógio em verificação'}</p>
+          <p className={`mt-0.5 text-xs ${clock === 'synced' ? 'hidden text-texto-3 lg:block' : 'text-atencao'}`}>{clock === 'synced' ? 'Hora oficial sincronizada' : clock === 'drift' ? 'Relógio com defasagem' : 'Relógio em verificação'}</p>
         </div>
-
-        <button
-          onClick={text.toggle}
-          aria-pressed={text.big}
-          title={text.big ? 'Voltar ao tamanho normal da letra' : 'Aumentar a letra'}
-          className={`flex h-10 items-center gap-1.5 rounded-[8px] px-2.5 font-bold ${text.big ? 'bg-marca text-white hover:bg-marca-2' : 'text-marca hover:bg-realce'}`}
-        >
-          <ALargeSmall size={22} aria-hidden />
-          <span className="hidden text-sm xl:inline">{text.big ? 'Letra normal' : 'Letra maior'}</span>
-        </button>
-
-        <div className="relative">
-          <button
-            onClick={() => {
-              setBellOpen(!bellOpen);
-              setUserOpen(false);
-            }}
-            className="relative flex h-10 w-10 items-center justify-center rounded-[8px] text-marca hover:bg-realce"
-            aria-label={total ? `${total} pendências` : 'Pendências'}
-            aria-expanded={bellOpen}
-          >
-            <Bell size={22} aria-hidden />
-            {total ? (
-              <span className="absolute top-1 right-0.5 flex h-5 min-w-5 items-center justify-center rounded-[6px] bg-marcador px-1 text-[11px] font-bold text-marca tabular" aria-hidden>
-                {total > 99 ? '99+' : total}
-              </span>
-            ) : null}
-          </button>
-          {bellOpen ? (
-            <div className="absolute right-0 mt-2 w-[min(340px,calc(100vw-24px))] rounded-[8px] border border-borda bg-card p-2 shadow-flutuante">
-              <p className="px-2 py-1 text-xs font-bold tracking-wide text-texto-3 uppercase">Pendências</p>
-              {items.length ? (
-                <ul>
-                  {items.map((i) => (
-                    <li key={i.href}>
-                      <Link href={i.href} className="flex items-center gap-3 rounded-[8px] px-2 py-2.5 hover:bg-realce">
-                        <span className="min-w-8 text-right text-lg font-bold text-marca tabular">{i.n}</span>
-                        <span className="text-sm text-texto">{i.text}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="px-2 py-3 text-sm text-texto-3">Nada pendente. Tudo em dia.</p>
-              )}
-            </div>
-          ) : null}
-        </div>
-
 
         <div className="relative">
           <button
             onClick={() => {
               setUserOpen(!userOpen);
-              setBellOpen(false);
             }}
             className="flex items-center gap-2 rounded-[8px] px-2 py-1 hover:bg-realce"
             aria-expanded={userOpen}
@@ -242,6 +166,9 @@ function TopBar({ onMenu, collapsed, badges }: { onMenu: () => void; collapsed: 
               <Link href="/painel/ajuda" className="flex items-center gap-2 rounded-[8px] px-3 py-2.5 text-sm hover:bg-realce">
                 <CircleHelp size={18} className="text-marca" aria-hidden /> Ajuda e explicações
               </Link>
+              <button onClick={text.toggle} aria-pressed={text.big} className="flex w-full items-center gap-2 rounded-[8px] px-3 py-2.5 text-left text-sm hover:bg-realce">
+                <ALargeSmall size={18} className="text-marca" aria-hidden /> {text.big ? 'Voltar à letra normal' : 'Letra maior'}
+              </button>
               <button
                 onClick={async () => {
                   await api.post('/auth/logout').catch(() => undefined);
@@ -256,6 +183,22 @@ function TopBar({ onMenu, collapsed, badges }: { onMenu: () => void; collapsed: 
         </div>
       </div>
     </header>
+  );
+}
+
+/** Rodapé do painel: versão do sistema (a mesma citada nos comprovantes) e a base legal do registro. */
+function Rodape() {
+  const versao = useVersao();
+  return (
+    <footer className="mt-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-borda py-4 text-xs text-texto-3 print:hidden">
+      <p>
+        <span className="font-semibold text-texto-2">PontoNexo</span> · versão <span className="tabular">{versao}</span>
+      </p>
+      <p>Registro eletrônico conforme LC 150/2015, art. 12 · sem certificação REP-P</p>
+      <Link href="/painel/ajuda" className="font-semibold text-marca-3 hover:text-marca">
+        Ajuda
+      </Link>
+    </footer>
   );
 }
 
@@ -314,9 +257,9 @@ function Shell({ children }: { children: ReactNode }) {
       />
     );
   }
-  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => can(n.perm)) })).filter((g) => g.items.length);
-  const link = ({ href, label, icon: Icon, badge }: NavItem, mini: boolean) => {
-    const active = href === '/painel' ? path === '/painel' : path.startsWith(href);
+  const items = NAV.filter((n) => can(n.perm));
+  const link = ({ href, label, icon: Icon, badge, also = [] }: NavItem, mini: boolean) => {
+    const active = (href === '/painel' ? path === '/painel' : path.startsWith(href)) || also.some((a) => path.startsWith(a));
     const n = badge && badges.data ? badge(badges.data) : 0;
     const tipText = n ? `${label} · ${n}` : label;
     return (
@@ -356,17 +299,8 @@ function Shell({ children }: { children: ReactNode }) {
       </div>
       {/* só a lista rola; logo e rodapé ficam parados */}
       <div className={`menu-rolagem min-h-0 flex-1 space-y-4 overflow-y-auto pb-3 ${mini ? 'px-2' : 'px-3'}`} onScroll={() => setTip(null)}>
-        {groups.map((g) => {
-          const group = (
-            <>
-              {mini ? <div className="mx-2 mb-2 border-t border-white/15" aria-hidden /> : <p className="px-3 pb-1.5 text-xs font-bold tracking-wide text-white/60 uppercase">{g.title}</p>}
-              <ul className="space-y-1">{g.items.map((i) => link(i, mini))}</ul>
-            </>
-          );
-          return <div key={g.title}>{group}</div>;
-        })}
+        <ul className="space-y-1">{items.map((i) => link(i, mini))}</ul>
       </div>
-      {mini ? null : <p className="shrink-0 border-t border-white/10 px-5 py-4 text-xs text-white/60">Registro conforme LC 150/2015, art. 12. Sem certificação REP-P.</p>}
     </nav>
   );
   return (
@@ -393,9 +327,10 @@ function Shell({ children }: { children: ReactNode }) {
       ) : null}
       {/* a barra superior fica fixa; só o conteúdo rola, com a barra de rolagem abaixo dela */}
       <div className="flex h-dvh min-w-0 flex-col print:block print:h-auto">
-        <TopBar onMenu={toggle} collapsed={collapsed} badges={badges.data} />
-        <main ref={mainRef} className="conteudo-rolagem min-h-0 flex-1 overflow-y-auto overscroll-none px-4 py-5 lg:px-6 print:overflow-visible print:p-0">
-          {children}
+        <TopBar onMenu={toggle} collapsed={collapsed} />
+        <main ref={mainRef} className="conteudo-rolagem flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none px-4 pt-5 lg:px-6 print:overflow-visible print:p-0">
+          <div className="flex-1">{children}</div>
+          <Rodape />
         </main>
       </div>
     </div>

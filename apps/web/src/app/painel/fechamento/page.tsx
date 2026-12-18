@@ -18,7 +18,7 @@ function situacao(r: MonthSummaryRow, ended: boolean): { text: string; tone: str
   return ended ? { text: 'Pronto para fechar', tone: 'text-texto' } : { text: 'Mês em andamento', tone: 'text-texto-3' };
 }
 
-/** Folha do mês: todos os funcionários numa tabela, fechamento de uma vez e exportação para o contador. */
+/** Fechar o mês: todos os funcionários numa tabela, fechamento de uma vez e exportação para o contador. */
 export default function Fechamento() {
   const { me, can } = useSession();
   const tz = me.timezone;
@@ -64,8 +64,8 @@ export default function Fechamento() {
   return (
     <div>
       <PageHeader {...SECAO.fechamento}
-        title="Folha do mês"
-        back={{ href: '/painel', label: 'Início' }}
+        title="Fechar o mês"
+        back={{ href: '/painel/documentos', label: 'Documentos' }}
         alert={blocked && s.data?.ended ? `${plural(blocked, 'funcionário tem', 'funcionários têm')} pedido de ajuste para decidir antes do fechamento` : null}
         actions={
           <>
