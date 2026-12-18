@@ -1,0 +1,18 @@
+# Responsáveis por área (revisão obrigatória quando a proteção de branch exigir).
+# Hoje um responsável único; ao entrar a equipe, cada área ganha o seu dono.
+
+*                     @JaissonTallison
+
+# Regras de domínio, contratos e banco
+/packages/shared/     @JaissonTallison
+/apps/api/drizzle/    @JaissonTallison
+
+# Registro de jornada e documentos legais
+/apps/api/src/modules/registrador/  @JaissonTallison
+/apps/api/src/modules/tratamento/   @JaissonTallison
+/docs/02-conformidade-trabalhista.md @JaissonTallison
+/docs/03-lgpd.md      @JaissonTallison
+
+# Decisões e configuração do repositório
+/docs/adr/            @JaissonTallison
+/.github/             @JaissonTallison

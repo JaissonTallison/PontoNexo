@@ -1,0 +1,26 @@
+name: Tarefa técnica
+description: Infraestrutura, operação, refatoração, dívida técnica ou testes
+title: 'chore(<área>): '
+labels: ['tipo: tarefa técnica', 'status: triagem']
+body:
+  - type: textarea
+    id: objetivo
+    attributes:
+      label: Objetivo
+    validations:
+      required: true
+  - type: textarea
+    id: motivo
+    attributes:
+      label: Por quê
+      description: Risco que reduz, custo que evita ou o que destrava.
+    validations:
+      required: true
+  - type: textarea
+    id: aceite
+    attributes:
+      label: Critérios de aceite
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true

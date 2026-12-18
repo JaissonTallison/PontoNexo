@@ -13,7 +13,7 @@ Erros: `{ statusCode, code, message, fields? }`.
 | Autenticação | `POST /auth/signup` `login` `logout` `password/forgot` `password/reset` `password/change` · `GET /auth/me` `sessions` |
 | Hora | `GET /time` · `GET /time/checks` · `GET /health` `/health/ready` |
 | Funcionário | `GET /me/punch-context` · `POST /me/punches` · `GET /me/punches?month` `/me/receipts/:id` `/me/timesheet?month` `/me/timesheet/document?from&to` (espelho em HTML A4, até 62 dias) `/me/corrections` `/me/closings` `/me/data-export` |
-| Cadastros | `/employer` `PUT /employer/punch-rule` (`{ requirePresence }`) `/employees` `/job-roles` `/contracts/:id/end` `/locations` `/locations/:id/geofences` `/employee-locations/:id/revoke` `/schedules` `/holidays` |
+| Cadastros | `/employer` `PUT /employer/punch-rule` (`{ requirePresence }`) `/employees` `/job-roles` `/contracts/:id/end` `/locations` `/locations/:id/geofences` `/employee-locations/:id/revoke` `/schedules` `POST /schedules/:id/revise` `/holidays` |
 | Registro | `GET /punches` `/punches/:id/receipt` `/punches/integrity` `/alerts` · `POST /alerts/:id/review` · público `GET /receipts/verify/:code` |
 | Tratamento | `POST /corrections` `/corrections/:id/decide` `/corrections/:id/cancel` · `GET /timesheets/:employeeId?month` · `/closings` `/closings/:id/reopen` `/closings/:id/snapshot` · `GET /closings/summary?month` · `POST /closings/batch` |
 | Governança | `/dashboard` `/dashboard/badges` `/audit` `/audit/verify` `/incidents` `/settings/retention` `/integrations` `/data-requests` `/exports/punches.csv` `/exports/timesheet.csv` `/exports/summary.csv?month` `/exports/employer.json` |
@@ -47,4 +47,9 @@ Todas as rotas pedem `from` e `to` (AAAA-MM-DD, de 1 a 62 dias) e aceitam `emplo
 - `GET /documents/receipts.pdf` (`punches.read`): comprovantes assinados do período num PDF, um por página, com o logo. Até 400 comprovantes por arquivo (acima disso, 422 `TOO_MANY`).
 - `GET /documents/agreements/:employeeId` (`employees.read`): acordo escrito do contrato (compensação ou banco de horas da LC 150, art. 2º; 12x36, art. 10; viagem, art. 11; redução do intervalo, art. 13), preenchido com os dados do contrato, com assinaturas e duas testemunhas. 422 `NO_CONTRACT` sem contrato e `NO_AGREEMENT` quando o contrato não tem nada que exija acordo escrito.
 - `GET /dashboard` passou a trazer, por funcionário, `expectedStart` e `last` (última marcação com local, distância e se foi sem internet); nas últimas marcações, `locationName`, `distanceM`, `offline` e `justification`; e `awaitingAcknowledgement` (meses fechados sem a ciência do funcionário).
+
+## Ajuste aprovado e alteração de escala (18/12/2026)
+
+- `GET /me/punch-context` traz `includedToday`: as marcações incluídas por ajuste aprovado no dia (ou na jornada aberta), como `{ id, type, time }`. Aprovar uma inclusão (`POST /corrections/:id/decide`) recalcula a jornada aberta, então `state` e `allowedNext` já refletem a entrada incluída.
+- `POST /schedules/:id/revise` (`schedules.write`) recebe o mesmo corpo da criação de escala mais `validFrom` (AAAA-MM-DD). Cria a versão nova, move as atribuições a partir da data, arquiva a antiga e devolve `{ id, employeesMoved }`. Responde 409 `CLOSED_MONTH` se a data cair num mês fechado e 422 para escala sem dias de trabalho ou fora da EC 141.
 

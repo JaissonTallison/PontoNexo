@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Vulnerabilidade de segurança
+    url: https://github.com/JaissonTallison/PontoNexo/blob/main/SECURITY.md
+    about: Siga a política de segurança e reporte em canal privado. Não abra issue para vulnerabilidade.
+  - name: Documentação do projeto
+    url: https://github.com/JaissonTallison/PontoNexo/blob/main/docs/README.md
+    about: Mapa da documentação, por perfil de leitor.

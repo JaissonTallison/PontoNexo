@@ -89,7 +89,7 @@ Documentação OpenAPI gerada dos próprios schemas Zod em `/api/docs` (UI) e `/
 | Exigência de REP-P certificado | Registrador isolado atrás de uma interface. A integração com um REP-P de terceiros está documentada e **não está implementada nem simulada**. |
 | Celular com hora errada | A hora oficial é sempre a do servidor; a divergência vira ocorrência. |
 | GPS falso (*mock location*) | Não há como detectar com certeza num navegador. É tratado como sinal inconclusivo: gera ocorrência para revisão humana, sem penalidade automática. |
-| Perda de dados offline | A fila fica no IndexedDB, o status "pendente" é explícito e o servidor aceita o reenvio de forma idempotente. |
+| Perda de dados offline | A fila fica no armazenamento do aplicativo (AsyncStorage), guarda o usuário dono de cada tentativa, o status "pendente" é explícito e o servidor aceita o reenvio de forma idempotente. |
 | Administrador alterando histórico | Gatilhos no banco, papel sem `UPDATE`/`DELETE`, regra das duas partes e auditoria encadeada. |
 | Vazamento de dados pessoais | RLS, minimização (sem salário, sem biometria), logs técnicos sem coordenadas nem CPF, backups cifrados. |
 
@@ -118,3 +118,10 @@ Documentação OpenAPI gerada dos próprios schemas Zod em `/api/docs` (UI) e `/
 - Lembretes de marcação (`reminders.job.ts`) usam push da web; o app nativo ainda não recebe notificações.
 - Sem testes automatizados do app (só typecheck, lint e montagem do pacote); os testes de navegador do painel não rodaram nesta rodada.
 - Sem certificação REP-P (AFD/AEJ, ICP-Brasil, INPI): registro eletrônico do art. 12 da LC 150, não "ponto homologado".
+
+## Decisões de 18/12/2026
+
+- **Ajuste aprovado abre a jornada.** Aprovar a inclusão de uma marcação recalcula a jornada aberta (`syncOpenSession`, `registrador/jornada-aberta.ts`) a partir das marcações efetivas das últimas 20 h. O app passa a pedir o próximo passo certo e recebe as inclusões do dia em `includedToday`. Abono de ausência não mexe na jornada.
+- **Alterar escala com vigência** (`POST /schedules/:id/revise`): cria uma versão nova a partir de "Vale a partir de", move as atribuições e arquiva a antiga; recusa data em mês fechado ([ADR-015](adr/ADR-015-escala-com-vigencia.md)).
+- **Produção no Railway** com domínio próprio e e-mail pelo Brevo ([ADR-013](adr/ADR-013-railway-e-brevo.md), [08-implantacao.md](08-implantacao.md)).
+- As decisões estruturais deste documento estão também registradas, uma por arquivo, em [`docs/adr`](adr/README.md).

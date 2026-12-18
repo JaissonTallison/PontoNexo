@@ -63,4 +63,4 @@ O perfil `preview` gera um APK de teste (distribuição interna) com as mesmas r
 ## 4. O que ainda não tem no app
 
 - **Lembretes por notificação.** Os lembretes da web usavam Web Push, que não existe no app. O Expo Go no Android não recebe notificações enviadas pelo servidor; no APK é possível com `expo-notifications` e FCM. Fica para a próxima versão.
-- **PDF do comprovante de uma marcação.** O app mostra o comprovante completo e compartilha o código de verificação; o espelho de ponto (dia, semana ou mês) já sai em PDF pelo app.
+- **Testes automatizados do app.** O app passa por typecheck e lint; ainda não há testes de tela nem de lógica (ver [09-roteiro.md](09-roteiro.md)).

@@ -1,0 +1,64 @@
+name: Defeito
+description: Algo não funciona como a documentação ou o contrato da API descrevem
+title: 'fix(<área>): '
+labels: ['tipo: defeito', 'status: triagem']
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - aplicativo do funcionário
+        - painel do empregador
+        - API
+        - banco e migrações
+        - documentos e espelho de ponto
+        - e-mail e avisos
+        - infraestrutura e publicação
+        - outra
+    validations:
+      required: true
+  - type: textarea
+    id: comportamento
+    attributes:
+      label: O que acontece
+      description: Comportamento observado. Sem dados pessoais reais (nome, CPF, endereço) nem senhas.
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que deveria acontecer
+      description: De preferência com referência ao documento, à ADR ou à rota da API.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduzir
+    attributes:
+      label: Como reproduzir
+      placeholder: |
+        1. Entrar no app como funcionário
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: ambiente
+    attributes:
+      label: Ambiente
+      description: Produção ou local; versão do app (Perfil) ou do painel (rodapé); modelo do celular e versão do Android, quando for no app.
+  - type: dropdown
+    id: gravidade
+    attributes:
+      label: Gravidade
+      options:
+        - crítica (marcação perdida ou alterada, dado de outro empregador, sistema fora do ar)
+        - alta (funcionalidade principal quebrada, sem contorno)
+        - média (existe contorno)
+        - baixa (cosmético)
+    validations:
+      required: true
+  - type: textarea
+    id: evidencias
+    attributes:
+      label: Evidências
+      description: Prints (sem dados pessoais), mensagem de erro, horário aproximado.

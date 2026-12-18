@@ -1,0 +1,46 @@
+name: Funcionalidade
+description: Nova capacidade para o funcionário, o empregador ou a operação
+title: 'feat(<área>): '
+labels: ['tipo: funcionalidade', 'status: triagem']
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - aplicativo do funcionário
+        - painel do empregador
+        - API
+        - documentos e espelho de ponto
+        - e-mail e avisos
+        - outra
+    validations:
+      required: true
+  - type: textarea
+    id: problema
+    attributes:
+      label: Problema
+      description: Quem precisa, em que situação, e o que acontece hoje.
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Proposta
+    validations:
+      required: true
+  - type: textarea
+    id: base-legal
+    attributes:
+      label: Base legal
+      description: Quando afeta jornada, registro ou documentos, cite a LC 150, a EC 141 ou a Portaria 671 (docs/02-conformidade-trabalhista.md).
+  - type: textarea
+    id: aceite
+    attributes:
+      label: Critérios de aceite
+      placeholder: |
+        - [ ] ...
+        - [ ] Testes de integração ou unitários
+        - [ ] Documentação atualizada
+    validations:
+      required: true
