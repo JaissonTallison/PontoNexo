@@ -6,10 +6,9 @@ import { SECAO } from '@/components/secoes';
 
 export default function Conta() {
   return (
-    <div className="max-w-[720px] space-y-4">
+    <div className="space-y-4">
       <PageHeader {...SECAO.conta} title="Minha conta" />
-      <EmployerNotices />
-      <AccountPanel />
+      <AccountPanel lado={<EmployerNotices />} />
     </div>
   );
 }

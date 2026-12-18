@@ -13,8 +13,8 @@ const securityHeaders = [
       // mapas do OpenStreetMap na tela de locais
       "img-src 'self' data: blob: https://tile.openstreetmap.org",
       "font-src 'self'",
-      // busca de endereço (Nominatim), só quando o empregador pesquisa
-      "connect-src 'self' https://nominatim.openstreetmap.org",
+      // busca de endereço (Photon, com Nominatim de reserva), só quando o empregador pesquisa
+      "connect-src 'self' https://photon.komoot.io https://nominatim.openstreetmap.org",
       "worker-src 'self'",
       "manifest-src 'self'",
       "frame-ancestors 'none'",

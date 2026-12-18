@@ -27,7 +27,7 @@ export default function ConfigLayout({ children }: { children: ReactNode }) {
                 <Link
                   href={a.href}
                   aria-current={on ? 'page' : undefined}
-                  className={`-mb-px inline-flex h-11 items-center border-b-2 px-3 text-sm font-semibold whitespace-nowrap ${on ? 'border-marca text-marca' : 'border-transparent text-texto-2 hover:text-marca'}`}
+                  className={`-mb-px inline-flex h-11 items-center border-b-[3px] px-3 text-sm font-semibold whitespace-nowrap ${on ? 'border-marcador text-marca' : 'border-transparent text-texto-2 hover:text-marca'}`}
                 >
                   {a.label}
                 </Link>

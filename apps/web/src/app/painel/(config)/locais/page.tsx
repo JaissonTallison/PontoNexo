@@ -1,5 +1,5 @@
 'use client';
-import { Check, LocateFixed, MapPinPlus, Power, Target } from 'lucide-react';
+import { Check, LocateFixed, Lock, MapPinPlus, Power, ShieldCheck, Target } from 'lucide-react';
 import { DEFAULT_GEOFENCE_RADIUS_M, formatDateBR, MAX_GEOFENCE_RADIUS_M, MIN_GEOFENCE_RADIUS_M, LOCATION_KIND_LABEL, LOCATION_KINDS, type LocationKind } from '@pontonexo/shared';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
@@ -63,21 +63,47 @@ function PunchRule() {
     }
   };
   const options = [
-    { value: false, title: 'Também fora, com justificativa (recomendado)', hint: 'O app aceita a marcação fora da área, mas o funcionário explica o motivo e você revisa em Para decidir. Nenhum horário trabalhado fica sem registro.' },
-    { value: true, title: 'Só dentro da área do local', hint: 'O app só deixa marcar perto do local, dentro do raio que você definir. Fora disso, o funcionário pede ajuste em Pedidos. Tem risco jurídico: leia o aviso antes de ativar.' },
+    {
+      value: false,
+      title: 'Também fora, com justificativa',
+      tag: 'Recomendado',
+      icon: ShieldCheck,
+      hint: 'O app aceita a marcação fora da área, mas o funcionário explica o motivo e você revisa em Para decidir. Nenhum horário trabalhado fica sem registro.',
+      // verde: a opção segura
+      cor: { on: 'border-acao bg-acao-suave', tag: 'text-acao', icon: 'text-acao', radio: 'accent-[var(--color-acao)]' },
+    },
+    {
+      value: true,
+      title: 'Só dentro da área do local',
+      tag: 'Tem risco jurídico',
+      icon: Lock,
+      hint: 'O app só deixa marcar perto do local, dentro do raio que você definir. Fora disso, o funcionário pede ajuste em Pedidos. Leia o aviso antes de ativar.',
+      // laranja: pede atenção
+      cor: { on: 'border-atencao bg-atencao-suave', tag: 'text-atencao', icon: 'text-atencao', radio: 'accent-[var(--color-atencao)]' },
+    },
   ];
   return (
     <Card title="Onde o funcionário pode marcar o ponto" className="mb-4">
-      <fieldset className="grid gap-2 md:grid-cols-2" disabled={!editable || busy}>
+      <fieldset className="grid gap-3 md:grid-cols-2" disabled={!editable || busy}>
         <legend className="sr-only">Regra para marcar o ponto</legend>
         {options.map((o) => {
           const on = data.requirePresence === o.value;
           return (
-            <label key={String(o.value)} className={`flex cursor-pointer items-start gap-3 rounded-[8px] border px-3 py-3 ${on ? 'border-marca-3 bg-marca-suave' : 'border-borda hover:bg-realce'}`}>
-              <input type="radio" name="regra-ponto" className="mt-1 size-4 accent-[var(--color-marca)]" checked={on} onChange={() => void choose(o.value)} />
-              <span>
-                <span className="block font-semibold">{o.title}</span>
-                <span className="block text-sm text-texto-2">{o.hint}</span>
+            <label
+              key={String(o.value)}
+              className={`flex cursor-pointer items-start gap-3 rounded-[8px] border-2 px-4 py-4 transition-colors ${on ? o.cor.on : 'border-borda bg-card hover:border-borda-forte hover:bg-realce'}`}
+            >
+              <input type="radio" name="regra-ponto" className={`mt-1 size-4 shrink-0 ${o.cor.radio}`} checked={on} onChange={() => void choose(o.value)} />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-start justify-between gap-3">
+                  <span>
+                    <span className="block font-bold text-texto">{o.title}</span>
+                    <span className={`block text-sm font-semibold ${o.cor.tag}`}>{o.tag}</span>
+                  </span>
+                  <o.icon size={22} className={`shrink-0 ${on ? o.cor.icon : 'text-texto-3'}`} aria-hidden />
+                </span>
+                <span className="mt-2 block text-sm text-texto-2">{o.hint}</span>
+                {on ? <span className={`mt-2 block text-xs font-semibold ${o.cor.tag}`}>Regra em uso</span> : null}
               </span>
             </label>
           );
@@ -92,6 +118,39 @@ function PunchRule() {
 
 function FenceFields({ v, onChange, fields }: { v: { lat: string; lng: string; radiusM: string }; onChange: (v: { lat: string; lng: string; radiusM: string }) => void; fields: Record<string, string> }) {
   const [msg, setMsg] = useState<string | null>(null);
+  const [procurando, setProcurando] = useState(false);
+
+  function usarPosicao() {
+    if (!('geolocation' in navigator)) {
+      setMsg('Este navegador não informa a posição. Busque o endereço acima ou toque no mapa.');
+      return;
+    }
+    if (!window.isSecureContext) {
+      setMsg('O navegador só informa a posição em endereço seguro (https). Busque o endereço acima ou toque no mapa.');
+      return;
+    }
+    setProcurando(true);
+    setMsg(null);
+    const achou = (p: GeolocationPosition) => {
+      setProcurando(false);
+      onChange({ ...v, lat: p.coords.latitude.toFixed(6), lng: p.coords.longitude.toFixed(6) });
+      setMsg(`Posição capturada com precisão de ${Math.round(p.coords.accuracy)} m. Confira no mapa se o marcador está na casa e arraste se precisar.`);
+    };
+    const falhou = (err: GeolocationPositionError) => {
+      setProcurando(false);
+      setMsg(
+        err.code === err.PERMISSION_DENIED
+          ? 'O navegador não deu permissão de localização. Libere no cadeado ao lado do endereço do site, ou busque o endereço acima.'
+          : 'Este aparelho não informou a posição. Computador costuma não ter GPS; no celular, confira se a localização está ligada. Busque o endereço acima ou toque no mapa, que dá o mesmo resultado.',
+      );
+    };
+    // 1ª tentativa com GPS; se não vier, tenta de novo aceitando a posição por Wi-Fi ou rede (menos precisa)
+    navigator.geolocation.getCurrentPosition(achou, (err) => {
+      if (err.code === err.PERMISSION_DENIED) return falhou(err);
+      navigator.geolocation.getCurrentPosition(achou, falhou, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+    }, { enableHighAccuracy: true, timeout: 10000 });
+  }
+
   return (
     <div className="space-y-3">
       <FenceMap value={v} onChange={onChange} />
@@ -100,21 +159,8 @@ function FenceFields({ v, onChange, fields }: { v: { lat: string; lng: string; r
         <Input label="Longitude" inputMode="decimal" value={v.lng} onChange={(e) => onChange({ ...v, lng: e.target.value })} error={fields['geofence.lng'] ?? fields.lng} />
         <Input label="Raio em metros" type="number" min={MIN_GEOFENCE_RADIUS_M} max={MAX_GEOFENCE_RADIUS_M} value={v.radiusM} onChange={(e) => onChange({ ...v, radiusM: e.target.value })} error={fields['geofence.radiusM'] ?? fields.radiusM} />
       </div>
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={() =>
-          navigator.geolocation.getCurrentPosition(
-            (p) => {
-              onChange({ ...v, lat: p.coords.latitude.toFixed(6), lng: p.coords.longitude.toFixed(6) });
-              setMsg(`Posição capturada com precisão de ${Math.round(p.coords.accuracy)} m. Confira se está no local certo.`);
-            },
-            () => setMsg('Não foi possível obter a posição deste aparelho.'),
-            { enableHighAccuracy: true, timeout: 15000 },
-          )
-        }
-      >
-        <LocateFixed size={18} aria-hidden /> Usar a posição deste aparelho
+      <Button variant="secondary" size="sm" busy={procurando} onClick={usarPosicao}>
+        <LocateFixed size={18} aria-hidden /> {procurando ? 'Procurando a posição…' : 'Usar a posição deste aparelho'}
       </Button>
       {msg ? <p className="text-sm text-texto-2">{msg}</p> : null}
       <p className="text-xs text-texto-3">

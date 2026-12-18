@@ -209,6 +209,7 @@ function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [animar, setAnimar] = useState(false);
   const badges = useResource<DashboardBadges>(`/dashboard/badges?_=${encodeURIComponent(path)}`);
   // o conteúdo rola dentro do <main>: ao trocar de tela, volta ao topo (o Next só faz isso com a janela)
   const mainRef = useRef<HTMLElement>(null);
@@ -234,6 +235,7 @@ function Shell({ children }: { children: ReactNode }) {
   const toggle = () => {
     // celular/tablet: abre a gaveta; computador: recolhe ou expande o menu
     if (window.matchMedia('(min-width: 1024px)').matches) {
+      setAnimar(true);
       setCollapsed((c) => {
         try {
           localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1');
@@ -272,12 +274,12 @@ function Shell({ children }: { children: ReactNode }) {
           onMouseLeave={mini ? () => setTip(null) : undefined}
           onFocus={mini ? (e) => showTip(tipText, e.currentTarget) : undefined}
           onBlur={mini ? () => setTip(null) : undefined}
-          className={`relative flex items-center rounded-[8px] text-sm font-semibold ${mini ? 'h-11 justify-center' : 'gap-3 px-3 py-2.5'} ${active ? 'bg-marca-3 text-white' : 'text-white/80 hover:bg-marca-2 hover:text-white'}`}
+          className={`relative flex h-11 items-center gap-3 overflow-hidden rounded-[8px] pr-3 pl-5 text-sm font-semibold ${active ? 'bg-marca-3 text-white' : 'text-white/80 hover:bg-marca-2 hover:text-white'}`}
         >
-          <Icon size={mini ? 21 : 19} className="shrink-0 text-marcador" aria-hidden />
-          <span className={mini ? 'sr-only' : 'flex-1'}>{label}</span>
+          <Icon size={20} className="shrink-0 text-marcador" aria-hidden />
+          <span className={`flex-1 whitespace-nowrap transition-opacity duration-200 ${mini ? 'opacity-0' : 'opacity-100 delay-100'}`}>{label}</span>
           {n ? (
-            <span className={`rounded-[6px] bg-marcador font-bold text-marca tabular ${mini ? 'absolute top-0.5 right-0.5 px-1 text-[11px]' : 'px-1.5 text-xs'}`}>
+            <span className={`absolute rounded-[6px] bg-marcador font-bold text-marca tabular transition-all duration-300 ${mini ? 'top-0.5 right-0.5 px-1 text-[11px]' : 'top-1/2 right-3 -translate-y-1/2 px-1.5 text-xs'}`}>
               <span className="sr-only">, pendências: </span>
               {n > 99 ? '99+' : n}
             </span>
@@ -288,23 +290,47 @@ function Shell({ children }: { children: ReactNode }) {
   };
   const nav = (mini: boolean) => (
     <nav aria-label="Menu principal" className="flex h-full flex-col">
-      <div className={`flex shrink-0 items-center ${mini ? 'justify-center px-2 py-5' : 'px-5 py-6'}`}>
-        <Link href="/painel" aria-label="PontoNexo · Início">
-          {mini ? (
-            <img src="/brand/pontonexo-simbolo-fundo-escuro.svg" alt="PontoNexo" className="h-11 w-auto" />
-          ) : (
-            <img src="/brand/pontonexo-logo-horizontal-fundo-escuro.svg" alt="PontoNexo" className="h-14 w-auto" />
-          )}
-        </Link>
-      </div>
+      {/* logo: símbolo e nome no tamanho de sempre; a frase em texto, legível. Recolhido, fica só o símbolo */}
+      <Link href="/painel" aria-label="PontoNexo · Hoje" className="relative block h-[104px] shrink-0 overflow-hidden">
+        <span className={`absolute top-[27px] left-5 flex items-center gap-2 transition-opacity duration-200 ${mini ? 'opacity-0' : 'opacity-100 delay-100'}`} aria-hidden>
+          <img src="/brand/pontonexo-simbolo-fundo-escuro.svg" alt="" className="h-[50px] w-auto shrink-0" />
+          <span className="block whitespace-nowrap">
+            <img src="/brand/pontonexo-logotipo-fundo-escuro.svg" alt="" className="h-[19px] w-auto" />
+            <span className="mt-1 block text-[7.5px] leading-[10px] font-semibold text-white/80 uppercase">Jornada registrada. Gestão simplificada.</span>
+          </span>
+        </span>
+        <img
+          src="/brand/pontonexo-simbolo-fundo-escuro.svg"
+          alt=""
+          aria-hidden
+          className={`absolute top-[30px] left-4 h-11 w-auto transition-opacity duration-200 ${mini ? 'opacity-100 delay-100' : 'opacity-0'}`}
+        />
+      </Link>
       {/* só a lista rola; logo e rodapé ficam parados */}
-      <div className={`menu-rolagem min-h-0 flex-1 space-y-4 overflow-y-auto pb-3 ${mini ? 'px-2' : 'px-3'}`} onScroll={() => setTip(null)}>
+      <div className="menu-rolagem min-h-0 flex-1 overflow-y-auto px-2 pb-3" onScroll={() => setTip(null)}>
         <ul className="space-y-1">{items.map((i) => link(i, mini))}</ul>
+      </div>
+      {/* rodapé do menu: a linha fica na mesma altura da linha do rodapé da página */}
+      <div className="flex h-[49px] shrink-0 items-center border-t border-white/15 px-2">
+        <Link
+          href="/painel/ajuda"
+          onClick={() => setOpen(false)}
+          onMouseEnter={mini ? (e) => showTip('Ajuda e explicações', e.currentTarget) : undefined}
+          onMouseLeave={mini ? () => setTip(null) : undefined}
+          onFocus={mini ? (e) => showTip('Ajuda e explicações', e.currentTarget) : undefined}
+          onBlur={mini ? () => setTip(null) : undefined}
+          className="flex h-9 w-full items-center gap-3 overflow-hidden rounded-[8px] pr-3 pl-5 text-sm font-semibold text-white/70 hover:bg-marca-2 hover:text-white"
+        >
+          <CircleHelp size={20} className="shrink-0" aria-hidden />
+          <span className={`whitespace-nowrap transition-opacity duration-200 ${mini ? 'opacity-0' : 'opacity-100 delay-100'}`}>Ajuda e explicações</span>
+        </Link>
       </div>
     </nav>
   );
   return (
-    <div className={`h-dvh overflow-hidden print:block print:h-auto print:overflow-visible ${collapsed ? 'lg:grid lg:grid-cols-[76px_1fr]' : 'lg:grid lg:grid-cols-[264px_1fr]'}`}>
+    <div
+      className={`h-dvh overflow-hidden print:block print:h-auto print:overflow-visible lg:grid ${collapsed ? 'lg:grid-cols-[76px_1fr]' : 'lg:grid-cols-[264px_1fr]'} ${animar ? 'transition-[grid-template-columns] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none' : ''}`}
+    >
       <aside className="sticky top-0 hidden h-screen overflow-hidden bg-marca lg:block print:hidden">
         {nav(collapsed)}
       </aside>

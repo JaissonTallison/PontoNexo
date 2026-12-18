@@ -25,13 +25,19 @@ function Cabecalho() {
         <Text peso="negrito" numberOfLines={1} style={{ color: cor.branco, fontSize: tamanho.md }}>
           Olá, {primeiroNome}
         </Text>
-        <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.8)', fontSize: tamanho.sm, textTransform: 'capitalize' }}>
-          {new Intl.DateTimeFormat('pt-BR', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }).format(agora)}
+        {/* hora certa (do servidor) embaixo do nome; a data fica à direita */}
+        <Text peso="negrito" accessibilityLabel={`Hora certa ${hora(agora.toISOString(), tz)}`} maxFontSizeMultiplier={1.15} style={{ color: cor.branco, fontSize: m.estreita ? 21 : 24, lineHeight: m.estreita ? 25 : 28, fontVariant: ['tabular-nums'] }}>
+          {hora(agora.toISOString(), tz)}
         </Text>
       </View>
-      <Text peso="negrito" accessibilityLabel={`Hora certa ${hora(agora.toISOString(), tz)}`} maxFontSizeMultiplier={1.15} style={{ color: cor.branco, fontSize: m.estreita ? 21 : 26, fontVariant: ['tabular-nums'] }}>
-        {hora(agora.toISOString(), tz)}
-      </Text>
+      <View style={{ alignItems: 'flex-end' }} accessible accessibilityLabel={new Intl.DateTimeFormat('pt-BR', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' }).format(agora)}>
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ color: 'rgba(255,255,255,0.8)', fontSize: tamanho.sm, textTransform: 'capitalize' }}>
+          {new Intl.DateTimeFormat('pt-BR', { timeZone: tz, weekday: 'long' }).format(agora)}
+        </Text>
+        <Text peso="negrito" numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ color: cor.branco, fontSize: tamanho.md }}>
+          {new Intl.DateTimeFormat('pt-BR', { timeZone: tz, day: 'numeric', month: 'short' }).format(agora).replace('.', '').replace(' de ', ' ')}
+        </Text>
+      </View>
       <Pressable
         onPress={() => router.navigate('/pedidos')}
         accessibilityRole="button"
@@ -59,7 +65,8 @@ function Cabecalho() {
 export default function AbasLayout() {
   const insets = useSafeAreaInsets();
   const m = useMedidas();
-  const base = insets.bottom > 0 ? insets.bottom : 6;
+  // folga extra para o nome da aba não encostar na borda/gesto do celular
+  const base = (insets.bottom > 0 ? insets.bottom : 0) + 10;
   return (
     <PontoProvider>
       <NaAbaContext.Provider value>
@@ -68,11 +75,11 @@ export default function AbasLayout() {
           header: () => <Cabecalho />,
           sceneStyle: { backgroundColor: cor.fundo },
           tabBarHideOnKeyboard: true,
-          tabBarStyle: { backgroundColor: cor.marca, borderTopWidth: 0, elevation: 0, height: 56 + base, paddingTop: 4, paddingBottom: base, paddingLeft: insets.left, paddingRight: insets.right },
+          tabBarStyle: { backgroundColor: cor.marca, borderTopWidth: 0, elevation: 0, height: 58 + base, paddingTop: 6, paddingBottom: base, paddingLeft: insets.left, paddingRight: insets.right },
           tabBarItemStyle: { paddingVertical: 2 },
           tabBarActiveTintColor: cor.marcador,
           tabBarInactiveTintColor: 'rgba(255,255,255,0.85)',
-          tabBarLabelStyle: { fontFamily: fonte.semi, fontSize: m.estreita ? 11.5 : 12.5 },
+          tabBarLabelStyle: { fontFamily: fonte.semi, fontSize: m.estreita ? 11.5 : 12.5, marginTop: 2 },
           tabBarAllowFontScaling: false,
         }}
       >

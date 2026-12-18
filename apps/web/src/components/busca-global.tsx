@@ -179,7 +179,7 @@ export function BuscaGlobal() {
               }
             }}
             placeholder="Buscar funcionário ou tela"
-            aria-label="Buscar funcionário, CPF ou tela"
+            aria-label="Buscar funcionário ou tela"
             role="combobox"
             aria-expanded={mostrar}
             aria-controls={listId}

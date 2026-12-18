@@ -8,7 +8,7 @@ import { useSession } from '@/components/session';
 import { Button, Card, DataTable, Dialog, Empty, ErrorState, Input, Loading, PageHeader, Pagination, Segmented, Toolbar, Tone } from '@/components/ui';
 import { SECAO } from '@/components/secoes';
 import { api, qs } from '@/lib/api';
-import { dataHora } from '@/lib/formato';
+import { dataHora, distancia } from '@/lib/formato';
 import { useResource } from '@/lib/hooks';
 
 export default function Marcacoes() {
@@ -66,7 +66,7 @@ export default function Marcacoes() {
                   cell: (r) => (
                     <span className={r.geoStatus === 'inside' ? '' : 'text-atencao'}>
                       {GEO_STATUS_LABEL[r.geoStatus]}
-                      {r.distanceM !== null && r.geoStatus !== 'inside' ? ` (${r.distanceM} m)` : ''}
+                      {r.distanceM !== null && r.geoStatus !== 'inside' ? ` (${distancia(r.distanceM)})` : ''}
                     </span>
                   ),
                 },

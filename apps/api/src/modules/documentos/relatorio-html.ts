@@ -21,7 +21,7 @@ export interface RelatorioEntrada {
 
 function localizacao(p: PunchView): string {
   const partes = [GEO_STATUS_LABEL[p.geoStatus]];
-  if (p.distanceM !== null) partes.push(`${p.distanceM} m do local`);
+  if (p.distanceM !== null) partes.push(`${p.distanceM < 1000 ? `${p.distanceM} m` : `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: p.distanceM < 10_000 ? 1 : 0 }).format(p.distanceM / 1000)} km`} do local`);
   if (p.accuracyM !== null) partes.push(`precisão ${Math.round(p.accuracyM)} m`);
   return partes.join(' · ');
 }
