@@ -1,5 +1,5 @@
 'use client';
-import { CONTRACT_REGIME_LABEL, LOCATION_KIND_LABEL, type ContractRegime, type LocationKind } from '@pontonexo/shared';
+import { CONTRACT_REGIME_LABEL, LOCATION_KIND_LABEL, weeklyLimitHours, type ContractRegime, type LocationKind } from '@pontonexo/shared';
 import { ArrowRight, Check, SkipForward, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -114,7 +114,7 @@ export default function NovoFuncionario() {
   );
 
   return (
-    <div className="max-w-[760px]">
+    <div>
       <PageHeader {...SECAO.novoFuncionario} title="Novo funcionário" back={{ href: '/painel/funcionarios', label: 'Funcionários' }} />
       <Stepper step={step} />
 
@@ -143,7 +143,7 @@ export default function NovoFuncionario() {
             </>
           }
         >
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="sm:col-span-2">
               <Input label="Nome completo" autoComplete="off" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} error={st.fields.fullName} />
             </div>
@@ -172,9 +172,9 @@ export default function NovoFuncionario() {
             </>
           }
         >
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Input label="Começou a trabalhar em" type="date" value={c.startDate} onChange={(e) => setC({ ...c, startDate: e.target.value })} error={st.fields.startDate} />
-            <Input label="Horas por semana" type="number" min={1} max={44} value={c.weeklyHours} onChange={(e) => setC({ ...c, weeklyHours: Number(e.target.value) })} error={st.fields.weeklyHours} hint="Até 44 h. Segunda a sexta, 8 h por dia = 40 h." />
+            <Input label="Horas por semana" type="number" min={1} max={weeklyLimitHours(today)} value={c.weeklyHours} onChange={(e) => setC({ ...c, weeklyHours: Number(e.target.value) })} error={st.fields.weeklyHours} hint={`Até ${weeklyLimitHours(today)} h, com 2 folgas na semana (fim da escala 6x1). Segunda a sexta, 8 h por dia = 40 h.`} />
             <div className="sm:col-span-2">
               <Select label="Tipo de jornada" value={c.regime} onChange={(e) => setC({ ...c, regime: e.target.value as ContractRegime })}>
                 {(['full_time', 'part_time'] as const).map((r) => (
@@ -184,7 +184,7 @@ export default function NovoFuncionario() {
                 ))}
               </Select>
             </div>
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-2 xl:col-span-4">
               <Checkbox label="Mora no local de trabalho" hint="Permite dividir o intervalo em dois períodos (LC 150, art. 13, § 1º)." checked={c.residesAtWorkplace} onChange={(e) => setC({ ...c, residesAtWorkplace: e.target.checked })} />
             </div>
           </div>
@@ -237,7 +237,7 @@ export default function NovoFuncionario() {
           {schedChoice === 'novo' ? (
             <div className="mt-3 rounded-[8px] border border-borda p-3">
               <p className="mb-3 text-sm font-semibold text-texto-2">Segunda a sexta</p>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-3 xl:grid-cols-6">
                 <Input label="Entrada" type="time" value={h.start} onChange={(e) => setH({ ...h, start: e.target.value })} />
                 <Input label="Saída" type="time" value={h.end} onChange={(e) => setH({ ...h, end: e.target.value })} />
                 <Input label="Almoço (min)" type="number" min={0} max={240} value={h.breakMinutes} onChange={(e) => setH({ ...h, breakMinutes: Number(e.target.value) })} />
@@ -246,7 +246,7 @@ export default function NovoFuncionario() {
                 <Checkbox label="Trabalha também no sábado" checked={h.saturday} onChange={(e) => setH({ ...h, saturday: e.target.checked })} />
               </div>
               {h.saturday ? (
-                <div className="mt-3 grid grid-cols-3 gap-3">
+                <div className="mt-3 grid grid-cols-3 gap-3 xl:grid-cols-6">
                   <Input label="Entrada no sábado" type="time" value={h.satStart} onChange={(e) => setH({ ...h, satStart: e.target.value })} />
                   <Input label="Saída no sábado" type="time" value={h.satEnd} onChange={(e) => setH({ ...h, satEnd: e.target.value })} />
                 </div>
@@ -260,7 +260,7 @@ export default function NovoFuncionario() {
       {step === 3 && employeeId ? (
         <StepCard
           title="Onde pode marcar o ponto"
-          intro="A marcação fora destes locais continua aceita, mas aparece em Para revisar."
+          intro="A marcação fora destes locais continua aceita, mas aparece em Para decidir."
           error={st.error}
           footer={
             <>

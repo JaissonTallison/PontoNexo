@@ -41,7 +41,7 @@ export default function Funcionarios() {
   return (
     <div>
       <PageHeader {...SECAO.funcionarios}
-        back={{ href: '/painel', label: 'Início' }}
+        back={{ href: '/painel', label: 'Hoje' }}
         title="Funcionários"
         actions={
           can('employees.write') ? (

@@ -77,7 +77,7 @@ export const LOCATION_KIND_LABEL: Record<LocationKind, string> = {
 export const CONTRACT_REGIMES = ['full_time', 'part_time', 'shift_12x36'] as const;
 export type ContractRegime = (typeof CONTRACT_REGIMES)[number];
 export const CONTRACT_REGIME_LABEL: Record<ContractRegime, string> = {
-  full_time: 'Tempo integral (até 8 h/dia e 44 h/semana)',
+  full_time: 'Tempo integral (até 8 h/dia e o limite semanal da lei)',
   part_time: 'Tempo parcial (até 25 h/semana)',
   shift_12x36: '12 × 36 (acordo escrito)',
 };
@@ -109,13 +109,17 @@ export const CORRECTION_STATUS_LABEL: Record<CorrectionStatus, string> = {
 
 export const TREATMENT_KINDS = ['inclusion', 'disregard', 'absence_justification'] as const;
 export type TreatmentKind = (typeof TREATMENT_KINDS)[number];
+export const TREATMENT_KIND_LABEL: Record<TreatmentKind, string> = {
+  inclusion: 'Inclusão de marcação',
+  disregard: 'Marcação desconsiderada',
+  absence_justification: 'Ausência abonada',
+};
 
-export const ROLE_CODES = ['employer_owner', 'employer_manager', 'accountant', 'employee'] as const;
+/** Só dois papéis: o empregador administra, o funcionário marca o ponto pelo app. */
+export const ROLE_CODES = ['employer_owner', 'employee'] as const;
 export type RoleCode = (typeof ROLE_CODES)[number];
 export const ROLE_LABEL: Record<RoleCode, string> = {
-  employer_owner: 'Empregador (titular)',
-  employer_manager: 'Gestor delegado',
-  accountant: 'Contador (somente leitura)',
+  employer_owner: 'Empregador',
   employee: 'Funcionário',
 };
 

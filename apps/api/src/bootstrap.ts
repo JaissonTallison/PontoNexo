@@ -62,6 +62,7 @@ export async function createApp(options: { logger?: boolean } = {}): Promise<Nes
   app.useGlobalPipes(validationPipe());
   app.useGlobalFilters(new ErrorFilter());
   app.enableShutdownHooks();
-  SwaggerModule.setup(`${API_PREFIX}/docs`, app, () => buildOpenApi(app), { jsonDocumentUrl: `${API_PREFIX}/docs/json` });
+  // documentação interativa só fora de produção (o contrato fica em docs/openapi.json)
+  if (env.NODE_ENV !== 'production') SwaggerModule.setup(`${API_PREFIX}/docs`, app, () => buildOpenApi(app), { jsonDocumentUrl: `${API_PREFIX}/docs/json` });
   return app;
 }

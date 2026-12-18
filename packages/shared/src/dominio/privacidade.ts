@@ -16,8 +16,8 @@ export const PRIVACY_NOTICE: Array<{ title: string; body: string }> = [
     title: 'O que é coletado e para quê',
     body:
       'Nome, CPF, e-mail e telefone: identificar você e emitir comprovantes. Horário de cada marcação, feito pelo relógio do servidor: ' +
-      'registrar a jornada. Celular: enviar o código de acesso por SMS, se você entrar pelo celular. Posição GPS e precisão informadas pelo celular, apenas no momento em que você toca para marcar: ' +
-      'indicar se a marcação foi feita num local autorizado. Endereço IP e navegador: segurança da conta.',
+      'registrar a jornada. Posição GPS e precisão informadas pelo celular, apenas no momento em que você toca para marcar: ' +
+      'conferir se a marcação foi feita dentro da área do local autorizado. Endereço IP e aparelho: segurança da conta.',
   },
   {
     title: 'O que não é coletado',
@@ -58,7 +58,8 @@ export const PRIVACY_NOTICE: Array<{ title: string; body: string }> = [
   {
     title: 'Ocorrências não são punições',
     body:
-      'Marcar fora do raio, sem GPS ou sem internet não é tratado como fraude. O sistema registra a ocorrência e sua justificativa ' +
-      'para revisão por uma pessoa. Nenhuma penalidade é aplicada automaticamente.',
+      'Se o empregador exigir presença no local, o app só aceita a marcação dentro da área definida por ele. Quando não der ' +
+      '(GPS sem sinal, compromisso fora de casa), você pede o ajuste em Pedidos. Sem internet, a marcação fica guardada e ' +
+      'é enviada depois. Nada disso é tratado como fraude e nenhuma penalidade é aplicada automaticamente.',
   },
 ];

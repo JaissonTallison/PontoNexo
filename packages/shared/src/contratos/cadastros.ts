@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import { MAX_GEOFENCE_RADIUS_M, MIN_GEOFENCE_RADIUS_M } from '../dominio/geo.js';
-import { COMPENSATION_REGIMES, CONTRACT_REGIMES, LOCATION_KINDS, ROLE_CODES } from '../dominio/tipos.js';
+import { checkWeeklySchedule, weeklyLimitHours } from '../dominio/ec141.js';
+import { shiftSeconds } from '../dominio/escala.js';
+import { localDate } from '../dominio/tempo.js';
+import { COMPENSATION_REGIMES, CONTRACT_REGIMES, LOCATION_KINDS } from '../dominio/tipos.js';
 import { cpf, email, hhmm, isoDate, nonEmpty, optionalText, paginationQuery } from './comum.js';
+
+/** Data de hoje no Brasil, para conferir a regra trabalhista vigente (EC 141/2026). */
+const hojeBR = () => localDate(new Date(), 'America/Sao_Paulo');
 
 export const employerUpdateSchema = z.object({
   displayName: nonEmpty(120),
@@ -62,6 +68,12 @@ export const contractCreateSchema = z
   .superRefine((v, ctx) => {
     if (v.regime === 'part_time' && v.weeklyHours > 25)
       ctx.addIssue({ code: 'custom', path: ['weeklyHours'], message: 'Tempo parcial vai até 25 h semanais (LC 150, art. 3º).' });
+    // contrato em vigor segue o limite de hoje; contrato já encerrado, o da data de início
+    const hoje = hojeBR();
+    const ref = v.endDate && v.endDate < hoje ? v.startDate : hoje > v.startDate ? hoje : v.startDate;
+    const limite = weeklyLimitHours(ref);
+    if (v.weeklyHours > limite)
+      ctx.addIssue({ code: 'custom', path: ['weeklyHours'], message: `O limite é de ${limite} h por semana (EC 141/2026, fim da escala 6x1).` });
     if (v.endDate && v.endDate < v.startDate)
       ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'O término deve ser depois do início.' });
     if ((v.regime === 'shift_12x36' || v.breakReductionAgreement || v.compensation !== 'none') && !v.writtenAgreementRef)
@@ -72,6 +84,9 @@ export const contractCreateSchema = z
       });
   });
 export const contractEndSchema = z.object({ endDate: isoDate, reason: z.string().trim().min(3).max(500) });
+
+/** Regra do empregador para aceitar a marcação. */
+export const punchRuleSchema = z.object({ requirePresence: z.boolean() });
 
 export const locationCreateSchema = z.object({
   name: nonEmpty(120),
@@ -130,6 +145,8 @@ export const scheduleCreateSchema = z
       if (v.days.length === 0) ctx.addIssue({ code: 'custom', path: ['days'], message: 'Informe ao menos um dia de trabalho.' });
       const set = new Set(v.days.map((d) => d.weekday));
       if (set.size !== v.days.length) ctx.addIssue({ code: 'custom', path: ['days'], message: 'Dia da semana repetido.' });
+      const semana = v.days.reduce((acc, d) => acc + shiftSeconds(d.start, d.end, d.breakMinutes), 0);
+      for (const issue of checkWeeklySchedule(set.size, semana, hojeBR())) ctx.addIssue({ code: 'custom', path: ['days'], message: issue.message });
     } else if (!v.cycleAnchorDate || !v.cycleStart || !v.cycleEnd) {
       ctx.addIssue({ code: 'custom', path: ['cycleAnchorDate'], message: 'Informe a data-base e o horário do plantão.' });
     }
@@ -145,8 +162,3 @@ export const holidayCreateSchema = z.object({
   scope: z.enum(['state', 'municipal', 'other']),
 });
 
-export const inviteUserSchema = z.object({
-  name: nonEmpty(200),
-  email,
-  role: z.enum(ROLE_CODES).exclude(['employee', 'employer_owner']),
-});

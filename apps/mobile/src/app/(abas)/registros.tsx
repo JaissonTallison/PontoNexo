@@ -1,0 +1,302 @@
+import { addDays, isoWeekday, type TimesheetView } from '@pontonexo/shared';
+import { router } from 'expo-router';
+import { Check, ChevronLeft, ChevronRight, Share2 } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { EnviarEspelho } from '@/components/enviar-espelho';
+import { Botao, Carregando, Erro, Janela, Tela, Text } from '@/components/ui';
+import { periodos, type Periodo } from '@/lib/espelho';
+import { dataBR, hm, hojeLocal, hora, mesAtual, mesVizinho, NOME_MARCACAO, nomeMes } from '@/lib/formato';
+import { useResource } from '@/lib/hooks';
+import { useMe } from '@/lib/sessao';
+import { cor, RAIO, tamanho } from '@/lib/tema';
+
+type Dia = TimesheetView['days'][number];
+
+const SEMANA = ['', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** Folga, feriado ou dia antes do início do ponto, sem nenhuma marcação. */
+const semTrabalho = (d: Dia) => (d.expected.kind === 'rest' || d.expected.kind === 'holiday' || d.expected.kind === 'no_schedule' || d.expected.kind === 'not_started') && !d.punches.length;
+
+const diaMes = (iso: string) => Number(iso.slice(8, 10));
+
+interface Semana {
+  inicio: string;
+  fim: string;
+  dias: Dia[];
+  segundos: number;
+}
+
+/** Agrupa os dias (já do mais recente para o mais antigo) em semanas de segunda a domingo. */
+function porSemana(dias: Dia[]): Semana[] {
+  const out: Semana[] = [];
+  for (const d of dias) {
+    const inicio = addDays(d.date, 1 - isoWeekday(d.date));
+    let w = out.find((x) => x.inicio === inicio);
+    if (!w) {
+      w = { inicio, fim: addDays(inicio, 6), dias: [], segundos: 0 };
+      out.push(w);
+    }
+    w.dias.push(d);
+    w.segundos += d.workedSeconds;
+  }
+  return out;
+}
+
+function tituloSemana(w: Semana) {
+  const [mi, mf] = [Number(w.inicio.slice(5, 7)) - 1, Number(w.fim.slice(5, 7)) - 1];
+  return mi === mf ? `Semana de ${diaMes(w.inicio)} a ${diaMes(w.fim)} de ${MESES[mf]}` : `Semana de ${diaMes(w.inicio)} de ${MESES[mi]} a ${diaMes(w.fim)} de ${MESES[mf]}`;
+}
+
+function situacaoDia(d: Dia, hoje: string): { text: string; tone: 'ok' | 'warn' | 'muted' } {
+  if (d.issues.some((i) => i.code === 'in_progress') || (d.date === hoje && d.punches.length && !d.punches.some((p) => p.type === 'clock_out'))) return { text: 'Em andamento', tone: 'muted' };
+  if (d.issues.some((i) => i.code === 'missing_clock_out')) return { text: 'Faltou a saída', tone: 'warn' };
+  if (d.issues.some((i) => i.code === 'orphan_punch')) return { text: 'Marcação fora de ordem', tone: 'warn' };
+  if (d.absent) return { text: 'Sem marcação', tone: 'warn' };
+  if (d.justified) return { text: 'Falta abonada', tone: 'ok' };
+  if (d.expected.kind === 'holiday') return { text: d.expected.holidayName ?? 'Feriado', tone: 'muted' };
+  if (d.expected.kind === 'rest') return { text: 'Folga trabalhada', tone: 'muted' };
+  return { text: 'Completo', tone: 'ok' };
+}
+
+const TOM = { ok: cor.acao, warn: cor.atencao, muted: cor.texto3 };
+
+function Resumo({ t }: { t: TimesheetView }) {
+  const extra = t.totals.overtimeSeconds + t.totals.restOrHolidaySeconds;
+  const partes = [`previsto ${hm(t.totals.expectedSeconds)}`];
+  if (extra) partes.push(`${hm(extra)} a mais`);
+  if (t.totals.absences) partes.push(t.totals.absences === 1 ? '1 falta' : `${t.totals.absences} faltas`);
+  return (
+    <View style={{ backgroundColor: cor.marca, borderRadius: RAIO, paddingHorizontal: 16, paddingVertical: 14 }}>
+      <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: tamanho.sm }}>Você trabalhou neste mês</Text>
+      <Text peso="negrito" style={{ color: cor.branco, fontSize: tamanho.xxl, fontVariant: ['tabular-nums'] }}>
+        {hm(t.totals.workedSeconds)}
+      </Text>
+      <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: tamanho.sm }}>{partes.join(' · ')}</Text>
+    </View>
+  );
+}
+
+/** Uma linha por dia trabalhado: dia, entrada → saída, horas e situação. */
+function LinhaDia({ d, tz, hoje, primeira, onAbrir }: { d: Dia; tz: string; hoje: string; primeira: boolean; onAbrir: () => void }) {
+  const st = situacaoDia(d, hoje);
+  const entrada = d.punches.find((p) => p.type === 'clock_in');
+  const saida = d.punches.filter((p) => p.type === 'clock_out').at(-1);
+  return (
+    <Pressable
+      onPress={onAbrir}
+      accessibilityRole="button"
+      accessibilityLabel={`${SEMANA[isoWeekday(d.date)]} ${diaMes(d.date)}: ${entrada ? `entrada ${hora(entrada.at, tz)}` : 'sem entrada'}${saida ? `, saída ${hora(saida.at, tz)}` : ''}. ${d.workedSeconds ? hm(d.workedSeconds) : ''} ${st.text}. Abrir detalhes`}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: primeira ? 0 : 1, borderTopColor: cor.borda, backgroundColor: pressed ? cor.realce : cor.card })}
+    >
+      <View style={{ width: 40, alignItems: 'center' }}>
+        <Text peso="semi" style={{ fontSize: tamanho.xs, color: cor.texto3, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+          {SEMANA[isoWeekday(d.date)]}
+        </Text>
+        <Text peso="negrito" style={{ fontSize: tamanho.xl, color: d.date === hoje ? cor.acao : cor.marca, lineHeight: 26 }}>
+          {diaMes(d.date)}
+        </Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        {entrada ? (
+          <Text peso="semi" style={{ fontSize: tamanho.md, fontVariant: ['tabular-nums'] }}>
+            {hora(entrada.at, tz)}
+            <Text style={{ color: cor.texto3, fontSize: tamanho.md }}>{'  →  '}</Text>
+            {saida ? hora(saida.at, tz) : '—'}
+          </Text>
+        ) : (
+          <Text style={{ color: cor.texto3 }}>Sem horários</Text>
+        )}
+      </View>
+      <View style={{ alignItems: 'flex-end', minWidth: 64 }}>
+        {st.tone === 'ok' && d.workedSeconds ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Text peso="negrito" style={{ fontVariant: ['tabular-nums'] }}>
+              {hm(d.workedSeconds)}
+            </Text>
+            <Check size={16} color={cor.acao} />
+          </View>
+        ) : (
+          <>
+            {d.workedSeconds ? (
+              <Text peso="negrito" style={{ fontVariant: ['tabular-nums'] }}>
+                {hm(d.workedSeconds)}
+              </Text>
+            ) : null}
+            <Text peso="semi" style={{ fontSize: tamanho.xs, color: TOM[st.tone], textAlign: 'right' }}>
+              {st.text}
+            </Text>
+          </>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+/** Detalhes do dia, numa folha que sobe de baixo. */
+function DetalheDia({ d, tz, hoje, onFechar, onEnviar }: { d: Dia | null; tz: string; hoje: string; onFechar: () => void; onEnviar: (d: Dia) => void }) {
+  const st = d ? situacaoDia(d, hoje) : null;
+  return (
+    <Janela
+      aberta={d !== null}
+      titulo={d ? `${SEMANA[isoWeekday(d.date)]}, ${dataBR(d.date)}` : ''}
+      onFechar={onFechar}
+      rodape={
+        <View style={{ gap: 8 }}>
+          {d && st?.tone === 'warn' ? (
+            <Botao
+              variante="marca"
+              alto
+              onPress={() => {
+                onFechar();
+                router.push({ pathname: '/pedido', params: { dia: d.date } });
+              }}
+            >
+              Pedir ajuste deste dia
+            </Botao>
+          ) : null}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Botao variante="secundario" style={{ flex: 1 }} icone={<Share2 size={18} color={cor.marca} />} onPress={() => d && onEnviar(d)}>
+              Enviar este dia
+            </Botao>
+            <Botao variante="secundario" style={{ flex: 1 }} onPress={onFechar}>
+              Fechar
+            </Botao>
+          </View>
+        </View>
+      }
+    >
+      {d && st ? (
+        <>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <Text peso="semi" style={{ color: TOM[st.tone] }}>
+              {st.text}
+            </Text>
+            <Text peso="negrito" style={{ fontSize: tamanho.xl, color: cor.marca, fontVariant: ['tabular-nums'] }}>
+              {hm(d.workedSeconds)}
+            </Text>
+          </View>
+          <View style={{ borderWidth: 1, borderColor: cor.borda, borderRadius: RAIO, overflow: 'hidden' }}>
+            {d.punches.map((p, i) => (
+              <Pressable
+                key={p.ref}
+                disabled={p.source !== 'original'}
+                onPress={() => {
+                  onFechar();
+                  router.push({ pathname: '/comprovante/[id]', params: { id: p.ref } });
+                }}
+                accessibilityRole="button"
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 14, borderTopWidth: i ? 1 : 0, borderTopColor: cor.borda, backgroundColor: pressed ? cor.realce : cor.card })}
+              >
+                <Text style={{ flex: 1, color: cor.texto2 }}>{NOME_MARCACAO[p.type]}</Text>
+                <Text peso="negrito" style={{ fontSize: tamanho.md, fontVariant: ['tabular-nums'], marginRight: 8 }}>
+                  {hora(p.at, tz)}
+                </Text>
+                {p.source === 'original' ? <ChevronRight size={18} color={cor.texto3} /> : <Text style={{ fontSize: tamanho.xs, color: cor.texto3 }}>ajuste</Text>}
+              </Pressable>
+            ))}
+            {!d.punches.length ? <Text style={{ color: cor.texto3, padding: 14 }}>Nenhuma marcação neste dia.</Text> : null}
+          </View>
+          {d.disregarded.length ? (
+            <Text style={{ fontSize: tamanho.sm, color: cor.texto3 }}>
+              Corrigidas: {d.disregarded.map((x) => `${NOME_MARCACAO[x.type].toLowerCase()} ${hora(x.at, tz)}`).join(', ')}
+            </Text>
+          ) : null}
+          <Text style={{ fontSize: tamanho.sm, color: cor.texto3 }}>
+            Combinado: {d.expected.kind === 'workday' ? `${d.expected.start} às ${d.expected.end}` : d.expected.kind === 'holiday' ? (d.expected.holidayName ?? 'feriado') : 'folga'}
+            {d.breakSeconds ? ` · pausas ${hm(d.breakSeconds)}` : ''}
+          </Text>
+          {d.punches.some((p) => p.source === 'original') ? <Text style={{ fontSize: tamanho.sm, color: cor.texto3 }}>Toque num horário para ver o comprovante.</Text> : null}
+        </>
+      ) : null}
+    </Janela>
+  );
+}
+
+/** Registros do mês: total trabalhado e os dias agrupados por semana, do mais recente para o mais antigo. */
+export default function Registros() {
+  const me = useMe();
+  const tz = me.timezone;
+  const max = mesAtual(tz);
+  const [mes, setMes] = useState(max);
+  const [aberto, setAberto] = useState<Dia | null>(null);
+  const [enviar, setEnviar] = useState<Periodo[] | null>(null);
+  const { data, error, loading, reload } = useResource<TimesheetView>(`/me/timesheet?month=${mes}`);
+  const hoje = hojeLocal(tz);
+  const semanas = porSemana((data?.days ?? []).filter((d) => d.date <= hoje).reverse());
+
+  return (
+    <>
+      <Tela gap={12} refreshing={loading && Boolean(data)} onRefresh={reload}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Pressable onPress={() => setMes(mesVizinho(mes, -1))} accessibilityRole="button" accessibilityLabel="Mês anterior" hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <ChevronLeft size={26} color={cor.marca} />
+          </Pressable>
+          <Text peso="negrito" style={{ color: cor.marca, fontSize: tamanho.lg }}>
+            {nomeMes(mes)}
+          </Text>
+          <Pressable onPress={() => setMes(mesVizinho(mes, 1))} disabled={mes >= max} accessibilityRole="button" accessibilityLabel="Próximo mês" hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: mes >= max ? 0.3 : 1 }}>
+            <ChevronRight size={26} color={cor.marca} />
+          </Pressable>
+        </View>
+
+        {loading && !data ? (
+          <Carregando />
+        ) : error ? (
+          <Erro mensagem={error.message} onTentar={reload} />
+        ) : data ? (
+          <>
+            <Resumo t={data} />
+            <Botao variante="secundario" icone={<Share2 size={18} color={cor.marca} />} onPress={() => setEnviar(periodos(tz, mes))}>
+              Guardar ou enviar (PDF)
+            </Botao>
+            {data.closing?.status === 'closed' ? <Text style={{ fontSize: tamanho.sm, color: cor.texto2 }}>Mês fechado pelo empregador.</Text> : null}
+            {!semanas.length ? <Text style={{ color: cor.texto3 }}>Nada registrado neste mês.</Text> : null}
+            {semanas.map((w) => {
+              const trabalho = w.dias.filter((d) => !semTrabalho(d));
+              const livres = w.dias.filter(semTrabalho).reverse();
+              return (
+                <View key={w.inicio} style={{ gap: 6, marginTop: 8 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 2 }}>
+                    <Text peso="semi" accessibilityRole="header" style={{ fontSize: tamanho.xs, color: cor.texto3, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                      {tituloSemana(w)}
+                    </Text>
+                    <Text peso="negrito" style={{ color: cor.texto2, fontVariant: ['tabular-nums'] }}>
+                      {hm(w.segundos)}
+                    </Text>
+                  </View>
+                  {trabalho.length ? (
+                    <View style={{ backgroundColor: cor.card, borderRadius: RAIO, borderWidth: 1, borderColor: cor.borda, overflow: 'hidden' }}>
+                      {trabalho.map((d, i) => (
+                        <LinhaDia key={d.date} d={d} tz={tz} hoje={hoje} primeira={i === 0} onAbrir={() => setAberto(d)} />
+                      ))}
+                    </View>
+                  ) : null}
+                  {livres.length ? (
+                    <Text style={{ fontSize: tamanho.sm, color: cor.texto3, paddingHorizontal: 2 }}>
+                      {livres
+                        .map((d) => `${SEMANA[isoWeekday(d.date)]?.toLowerCase()} ${diaMes(d.date)} · ${d.expected.kind === 'holiday' ? (d.expected.holidayName ?? 'feriado') : d.expected.kind === 'not_started' ? 'antes do início do ponto' : 'folga'}`)
+                        .join('   ')}
+                    </Text>
+                  ) : null}
+                </View>
+              );
+            })}
+          </>
+        ) : null}
+      </Tela>
+      <DetalheDia
+        d={aberto}
+        tz={tz}
+        hoje={hoje}
+        onFechar={() => setAberto(null)}
+        onEnviar={(d) => {
+          setAberto(null);
+          setEnviar([{ from: d.date, to: d.date, rotulo: `${SEMANA[isoWeekday(d.date)]}, ${dataBR(d.date)}` }]);
+        }}
+      />
+      <EnviarEspelho key={enviar?.map((p) => p.from + p.to).join() ?? 'nenhum'} aberta={enviar !== null} opcoes={enviar ?? []} nome={me.user.name} onFechar={() => setEnviar(null)} />
+    </>
+  );
+}

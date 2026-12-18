@@ -8,6 +8,8 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Informe a senha.').max(128),
   /** "Manter conectado": sessão de 30 dias; sem marcar, termina ao fechar o navegador (ou em SESSION_TTL_HOURS). */
   remember: z.boolean().default(false),
+  /** "app": aplicativo do funcionário. Recebe o token no corpo (não usa cookie) e a sessão dura 30 dias. */
+  client: z.enum(['web', 'app']).default('web'),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
@@ -38,6 +40,13 @@ export interface MeView {
   timezone: string;
   privacyNoticeVersion: string;
   privacyAcknowledged: boolean;
+}
+
+/** Resposta do login do aplicativo: o token vai no cabeçalho Authorization: Bearer. */
+export interface AppLoginView {
+  ok: true;
+  token: string;
+  expiresAt: string;
 }
 
 export interface SessionView {

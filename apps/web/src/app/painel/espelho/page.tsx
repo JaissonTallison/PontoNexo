@@ -4,7 +4,6 @@ import type { ClosingView, TimesheetView } from '@pontonexo/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { MonthNav, TimesheetTable, Totals } from '@/components/espelho';
-import { PrintableTimesheet } from '@/components/espelho-impressao';
 import { EmployeeSelect } from '@/components/filtros';
 import { useSession } from '@/components/session';
 import { Button, Card, Dialog, Empty, ErrorState, Loading, Notice, PageHeader, Textarea, Tone, useConfirm } from '@/components/ui';
@@ -12,6 +11,12 @@ import { SECAO } from '@/components/secoes';
 import { api, ApiError, qs } from '@/lib/api';
 import { dataHora, mesAnterior, mesAtual, nomeMes } from '@/lib/formato';
 import { useResource } from '@/lib/hooks';
+
+/** Último dia do mês (AAAA-MM-DD). */
+function ultimoDia(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
+}
 
 function Espelho() {
   const { me, can } = useSession();
@@ -54,20 +59,24 @@ function Espelho() {
 
   return (
     <div>
-      {sheet.data && employeeId ? <PrintableTimesheet t={sheet.data} /> : null}
       <div className="print:hidden">
       <PageHeader {...SECAO.espelho}
         title="Espelho por funcionário"
-        back={{ href: '/painel/fechamento', label: 'Folha do mês' }}
+        back={{ href: '/painel/documentos', label: 'Documentos' }}
         actions={
           employeeId && sheet.data ? (
             <>
               <a className="inline-flex h-9 items-center gap-2 rounded-[8px] bg-marca px-4 font-semibold text-white hover:bg-marca-2" href={`/api/exports/timesheet.csv${qs({ month, employeeId })}`}>
                 <Download size={18} aria-hidden /> Exportar CSV
               </a>
-              <Button onClick={() => window.print()}>
-                <Printer size={18} aria-hidden /> Imprimir
-              </Button>
+              <a
+                className="inline-flex h-9 items-center gap-2 rounded-[8px] border border-borda bg-white px-4 font-semibold text-marca hover:bg-realce"
+                href={`/api/timesheets/${employeeId}/document${qs({ from: `${month}-01`, to: ultimoDia(month) })}`}
+                target="_blank"
+                rel="noopener"
+              >
+                <Printer size={18} aria-hidden /> Espelho para imprimir
+              </a>
               {can('closings.manage') && ended && !isClosed ? (
                 <Button onClick={close} busy={busy}>
                   <Lock size={18} aria-hidden /> Fechar mês

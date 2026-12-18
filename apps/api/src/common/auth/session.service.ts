@@ -80,7 +80,10 @@ export class SessionService {
       membership = (await this.memberships(row.u.id)).find((m) => m.id === row.s.activeUserRoleId) ?? null;
     }
     if (Date.now() - row.s.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) {
-      await this.db.update(sessions).set({ lastSeenAt: new Date() }).where(eq(sessions.id, row.s.id));
+      // sessão "lembrar" (a do aplicativo): renova os 30 dias a cada uso, para o funcionário não ser deslogado no meio do mês
+      const remaining = row.s.expiresAt.getTime() - Date.now();
+      const renew = remaining > this.env.SESSION_TTL_HOURS * 3_600_000 ? { expiresAt: this.expiryFor(true) } : {};
+      await this.db.update(sessions).set({ lastSeenAt: new Date(), ...renew }).where(eq(sessions.id, row.s.id));
     }
     const permissions: ReadonlySet<Permission> = membership ? ROLE_PERMISSIONS[membership.role] : new Set();
     return {

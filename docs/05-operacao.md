@@ -13,7 +13,8 @@ pnpm db:migrate            # migrações (papel dono)
 pnpm db:seed               # dados FICTÍCIOS; senha PontoNexo2026
 pnpm dev                   # API :5570 (/api/docs) e web :5571
 ```
-Usuários do seed: `titular@`, `gestor@`, `contador@`, `maria@`, `jose@pontonexo.local`.
+Usuários do seed: `titular@` (empregadora, painel), `maria@` e `jose@pontonexo.local` (funcionários, aplicativo). Os antigos `gestor@` e `contador@` ficam desativados pela migração `0011`.
+O app do funcionário roda com `pnpm dev:mobile` (Expo Go; ver `docs/07-teste-em-celular.md`).
 `pnpm --filter @pontonexo/api db:reset` recria o banco de desenvolvimento (só local).
 
 ## Variáveis de ambiente
@@ -22,10 +23,10 @@ Ver `.env.example` (comentado). Em produção: `NODE_ENV=production`, `COOKIE_SE
 ## Acesso, e-mail e lembretes
 - **Entrar:** só e-mail e senha. O login por SMS e por biometria foi retirado (19/10/2026).
 - **E-mail:** o Railway bloqueia SMTP (portas 25/465/587) nos planos Hobby e de teste, então a produção usa a **API do Brevo** por HTTPS: `MAIL_PROVIDER=brevo`, `BREVO_API_KEY` e `MAIL_FROM` com um remetente confirmado no Brevo. Em desenvolvimento, `MAIL_PROVIDER=smtp` com o Mailpit (`localhost:5576`). Qualquer envio tem limite de 15 s: se falhar, a tela mostra "Não foi possível enviar o e-mail agora" (na recuperação de senha a falha fica só no log, para não revelar se o e-mail tem conta).
-- **Lembretes (Web Push):** chaves `VAPID_*` geradas por `pnpm chaves:gerar`; a tarefa roda a cada 5 min e avisa 15 min após o início/fim previsto. Desligar com `REMINDERS_ENABLED=false`.
-- **Avisos ao empregador:** pedido de ajuste do funcionário gera notificação para titular e gestores que ligaram os avisos em Minha conta. O **resumo diário por e-mail** sai a partir das 8h (fuso do empregador), uma vez por dia e só quando há pendência; desliga junto com `JOBS_ENABLED=false`.
+- **Lembretes (Web Push):** chaves `VAPID_*` geradas por `pnpm chaves:gerar`; a tarefa roda a cada 5 min e avisa 15 min após o início/fim previsto. Desligar com `REMINDERS_ENABLED=false`. Desde 17/12/2026 o funcionário usa o aplicativo, que ainda não recebe esses lembretes (ver `docs/07-teste-em-celular.md`, seção 4).
+- **Avisos ao empregador:** pedido de ajuste do funcionário gera notificação para o empregador, se ele ligou os avisos em Minha conta. O **resumo diário por e-mail** sai a partir das 8h (fuso do empregador), uma vez por dia e só quando há pendência; desliga junto com `JOBS_ENABLED=false`.
 - **Mapa dos locais:** usa tiles de `tile.openstreetmap.org` e busca no Nominatim (liberados no CSP de `next.config.ts`). Para volume alto, troque por um provedor de mapas próprio, conforme a política de uso do OpenStreetMap.
-- Em celulares, tudo isso exige **HTTPS** (ver `docs/07-teste-em-celular.md`).
+- O APK de produção precisa da API em **HTTPS** (`EXPO_PUBLIC_API_URL`, ver `docs/07-teste-em-celular.md`). `NEXT_PUBLIC_APK_URL` (web) mostra o botão de baixar o app para quem entra no navegador com acesso de funcionário.
 
 ## Banco
 - Dois papéis: dono (migrações) e `pontonexo_app` (aplicação, sujeito a RLS, sem UPDATE/DELETE em registros). Em produção, crie `pontonexo_app` com LOGIN e senha antes de migrar.

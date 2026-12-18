@@ -27,3 +27,9 @@ export function nomeMes(m: string) {
 export function hojeLocal(tz: string) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
 }
+
+/** Distância medida pelo GPS: "17 m", ou em km a partir de 1 km ("1,2 km", "2.691 km"). */
+export function distancia(m: number) {
+  return m < 1000 ? `${m} m` : `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: m < 10_000 ? 1 : 0 }).format(m / 1000)} km`;
+}
+

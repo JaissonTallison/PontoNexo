@@ -36,13 +36,18 @@ export class SessionGuard implements CanActivate {
       if (origin && origin !== this.env.WEB_ORIGIN) throw new AppError(403, 'ORIGIN', 'Origem da requisição não autorizada.');
     }
 
-    const token = (req.cookies as Record<string, string> | undefined)?.[SESSION_COOKIE];
+    // Navegador: cookie HttpOnly + cabeçalho anti-CSRF. Aplicativo: "Authorization: Bearer <token>".
+    // O token Bearer não é enviado sozinho pelo navegador, então não há CSRF a conferir nesse caso.
+    const cookieToken = (req.cookies as Record<string, string> | undefined)?.[SESSION_COOKIE];
+    const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
+    const token = cookieToken ?? bearer;
+    const viaBearer = !cookieToken && Boolean(bearer);
     if (token) req.auth = (await this.sessions.resolve(token)) ?? undefined;
 
     if (this.reflector.getAllAndOverride<boolean>(PUBLIC_KEY, targets)) return true;
     if (!req.auth) throw unauthorized();
 
-    if (!SAFE.has(req.method)) {
+    if (!SAFE.has(req.method) && !viaBearer) {
       const header = req.headers[CSRF_HEADER];
       if (typeof header !== 'string' || !sameToken(header, req.auth.csrfToken)) {
         throw new AppError(403, 'CSRF', 'Sessão inválida para esta ação. Recarregue a página e tente de novo.');

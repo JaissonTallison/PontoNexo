@@ -2,15 +2,26 @@
 import { Check, LogOut } from 'lucide-react';
 import { ROLE_LABEL, type SessionView } from '@pontonexo/shared';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { dataHora } from '@/lib/formato';
 import { useResource } from '@/lib/hooks';
 import { useSession } from './session';
 import { Button, Card, Input, Notice, PasswordInput } from './ui';
 
-/** Conta: troca de senha, sessões abertas, troca de empregador e saída. Usado no app e no painel. */
-export function AccountPanel({ simple = false }: { simple?: boolean }) {
+/** "Chrome no Windows", em vez do texto técnico do navegador. */
+function aparelho(ua: string | null): string {
+  if (!ua) return 'Navegador desconhecido';
+  const nav = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /okhttp|Expo|ReactNative/i.test(ua) ? 'App PontoNexo' : 'Navegador';
+  const so = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux|X11/.test(ua) ? 'Linux' : '';
+  return so ? `${nav} no ${so}` : nav;
+}
+
+/**
+ * Conta: troca de senha, sessões abertas, troca de empregador e saída.
+ * Em tela larga fica em duas colunas: acesso e senha à esquerda; `lado` (ex.: avisos) e sessões à direita.
+ */
+export function AccountPanel({ simple = false, lado }: { simple?: boolean; lado?: ReactNode }) {
   const { me } = useSession();
   const router = useRouter();
   const sessions = useResource<SessionView[]>(simple ? null : '/auth/sessions');
@@ -38,7 +49,8 @@ export function AccountPanel({ simple = false }: { simple?: boolean }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="min-w-0 space-y-4">
       <Card title="Dados de acesso">
         <p className="font-semibold">{me.user.name}</p>
         <p className="text-texto-2">{me.user.email}</p>
@@ -62,7 +74,7 @@ export function AccountPanel({ simple = false }: { simple?: boolean }) {
             </ul>
           </div>
         ) : null}
-        <Button variant="secondary" className="mt-4" onClick={logout}>
+        <Button variant="danger" className="mt-4" onClick={logout}>
           <LogOut size={18} aria-hidden /> Sair
         </Button>
       </Card>
@@ -74,13 +86,16 @@ export function AccountPanel({ simple = false }: { simple?: boolean }) {
           <Button onClick={changePassword}><Check size={18} aria-hidden /> Salvar nova senha</Button>
         </div>
       </Card>
+      </div>
+      <div className="min-w-0 space-y-4">
+      {lado}
       {simple ? null : (
       <Card title="Sessões abertas">
         <ul className="divide-y divide-borda">
           {(sessions.data ?? []).map((s) => (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <div className="min-w-0">
-                <p className="truncate text-sm">{s.userAgent ?? 'Navegador desconhecido'}</p>
+                <p className="truncate text-sm font-semibold" title={s.userAgent ?? undefined}>{aparelho(s.userAgent)}</p>
                 <p className="text-xs text-texto-3">
                   Último uso {dataHora(s.lastSeenAt, me.timezone)}
                   {s.current ? ' · esta sessão' : ''}
@@ -103,6 +118,7 @@ export function AccountPanel({ simple = false }: { simple?: boolean }) {
         </ul>
       </Card>
       )}
+      </div>
     </div>
   );
 }

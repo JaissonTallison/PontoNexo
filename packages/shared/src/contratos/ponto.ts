@@ -23,6 +23,11 @@ export const punchCreateSchema = z.object({
   deviceTimezone: z.string().max(60).nullable(),
   /** true quando a tentativa ficou na fila sem conexão e foi enviada depois. */
   offline: z.boolean().default(false),
+  /**
+   * Diferença (servidor − aparelho, em ms) medida pelo app na última vez em que esteve online.
+   * Numa marcação offline, o servidor usa deviceTime + esta diferença como hora do toque.
+   */
+  deviceClockOffsetMs: z.number().int().min(-7 * 86_400_000).max(7 * 86_400_000).nullable().optional(),
   networkType: z.string().max(30).nullable().optional(),
   justification: z.string().trim().max(500).nullable().optional(),
 });
@@ -55,6 +60,8 @@ export interface PunchView {
   nsr: number;
   type: PunchType;
   serverTime: string;
+  /** Só em marcação enviada depois: quando o servidor recebeu. */
+  receivedAt: string | null;
   deviceTime: string | null;
   origin: PunchOrigin;
   clockStatus: ClockStatus;
@@ -74,6 +81,8 @@ export interface PunchView {
 export interface PunchContextView {
   employee: { id: string; fullName: string };
   employerName: string;
+  /** true: o ponto só é aceito dentro da área do local (regra do empregador). */
+  requirePresence: boolean;
   timezone: string;
   serverTime: string;
   clockStatus: ClockStatus;
@@ -102,8 +111,11 @@ export interface ReceiptPayload {
   employer: { name: string; document: string };
   employee: { name: string; cpf: string };
   punchType: PunchType;
+  /** Hora oficial da marcação: a do toque (offline, estimada) ou a do recebimento (online). */
   serverTimeUtc: string;
   localTime: string;
+  /** Só em marcação enviada depois: quando o servidor recebeu. */
+  receivedLocalTime?: string;
   timezone: string;
   location: string | null;
   geoStatus: GeoStatus;

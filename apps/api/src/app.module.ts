@@ -15,6 +15,7 @@ import { NotificationsModule } from './modules/notificacoes/notifications.module
 import { RegistradorModule } from './modules/registrador/registrador.module.js';
 import { TimeModule } from './modules/time/time.module.js';
 import { TratamentoModule } from './modules/tratamento/tratamento.module.js';
+import { DocumentosModule } from './modules/documentos/documentos.module.js';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { TratamentoModule } from './modules/tratamento/tratamento.module.js';
     SchedulesModule,
     RegistradorModule,
     TratamentoModule,
+    DocumentosModule,
     GovernanceModule,
   ],
   controllers: [HealthController],

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
   closingAckSchema,
@@ -10,6 +10,7 @@ import {
   correctionListQuery,
   idParam,
   month,
+  timesheetPeriodQuery,
   timesheetQuery,
   uuid,
 } from '@pontonexo/shared';
@@ -22,8 +23,14 @@ import { requestMeta } from '../../common/http.js';
 import { ClosingsService } from './closings.service.js';
 import { CorrectionsService } from './corrections.service.js';
 import { TimesheetService } from './timesheet.service.js';
+import { espelhoHtml } from './espelho-html.js';
+import type { Env } from '../../config/env.js';
+import { ENV } from '../../common/tokens.js';
 
 const closingListQuery = z.object({ month: month.optional(), employeeId: uuid.optional() });
+
+/** O espelho é só leitura: sem scripts, formulários ou recursos externos (só estilos e o logo embutidos). */
+const DOCUMENT_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 @ApiTags('Tratamento, espelho e fechamento')
 @Controller()
@@ -32,6 +39,7 @@ export class TratamentoController {
     private readonly corrections: CorrectionsService,
     private readonly timesheets: TimesheetService,
     private readonly closings: ClosingsService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   // ───── Correções ─────
@@ -86,6 +94,26 @@ export class TratamentoController {
   myTimesheet(@Auth() auth: AuthContext, @Query({ schema: timesheetQuery }) q: z.infer<typeof timesheetQuery>) {
     const scope = requireEmployee(auth);
     return this.timesheets.run(scope.membership.employerId, scope.membership.employeeId, q.month);
+  }
+
+  /** Espelho de ponto do período (dia, semana ou mês) em HTML A4: o app salva em PDF, compartilha ou imprime. */
+  @RequirePermission('self.read')
+  @Get('me/timesheet/document')
+  @Header('content-type', 'text/html; charset=utf-8')
+  @Header('cache-control', 'no-store')
+  @Header('content-security-policy', DOCUMENT_CSP)
+  async myTimesheetDocument(@Auth() auth: AuthContext, @Query({ schema: timesheetPeriodQuery }) q: z.infer<typeof timesheetPeriodQuery>) {
+    const scope = requireEmployee(auth);
+    return espelhoHtml(await this.timesheets.period(scope.membership.employerId, scope.membership.employeeId, q.from, q.to, this.env.APP_VERSION));
+  }
+
+  @RequirePermission('timesheets.read')
+  @Get('timesheets/:employeeId/document')
+  @Header('content-type', 'text/html; charset=utf-8')
+  @Header('cache-control', 'no-store')
+  @Header('content-security-policy', DOCUMENT_CSP)
+  async timesheetDocument(@Auth() auth: AuthContext, @Param('employeeId', { schema: idParam }) employeeId: string, @Query({ schema: timesheetPeriodQuery }) q: z.infer<typeof timesheetPeriodQuery>) {
+    return espelhoHtml(await this.timesheets.period(requireEmployer(auth).membership.employerId, employeeId, q.from, q.to, this.env.APP_VERSION));
   }
 
   @RequirePermission('timesheets.read')

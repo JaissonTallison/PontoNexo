@@ -83,17 +83,29 @@ export interface TreatmentView {
 
 export const timesheetQuery = z.object({ month });
 
+/** Período do espelho de ponto para guardar ou enviar: um dia, uma semana ou um mês (até 62 dias). */
+export const timesheetPeriodQuery = z
+  .object({ from: isoDate, to: isoDate })
+  .refine((q) => q.from <= q.to, { message: 'A data inicial precisa ser antes da final.', path: ['to'] })
+  .refine((q) => (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 <= 62, { message: 'Escolha um período de até 62 dias.', path: ['to'] });
+
+/** Período e funcionário dos documentos do empregador (sem funcionário: todos os ativos). */
+export const documentQuery = z
+  .object({ from: isoDate, to: isoDate, employeeId: uuid.optional() })
+  .refine((q) => q.from <= q.to, { message: 'A data inicial precisa ser antes da final.', path: ['to'] })
+  .refine((q) => (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 <= 62, { message: 'Escolha um período de até 62 dias.', path: ['to'] });
+
 export interface TimesheetView {
   employee: { id: string; fullName: string; cpfMasked: string; cpf: string; jobRole: string | null };
   employer: { name: string; displayName: string; document: string; address: string | null };
   month: string;
   timezone: string;
-  contract: { regime: string; weeklyHours: number; compensation: string } | null;
+  contract: { regime: string; weeklyHours: number; compensation: string; startDate: string } | null;
   days: Array<
     Omit<DayResult, 'sessions' | 'orphans'> & {
       sessions: Array<{ start: string; end: string | null; breaks: Array<{ start: string; end: string | null }>; missingClockOut: boolean }>;
       orphans: Array<{ type: PunchType; at: string }>;
-      punches: Array<{ ref: string; type: PunchType; at: string; source: 'original' | 'inclusion'; nsr: number | null }>;
+      punches: Array<{ ref: string; type: PunchType; at: string; source: 'original' | 'inclusion'; nsr: number | null; /** só em marcação feita sem internet: quando o servidor recebeu */ receivedAt: string | null }>;
       disregarded: Array<{ id: string; nsr: number; type: PunchType; at: string }>;
     }
   >;

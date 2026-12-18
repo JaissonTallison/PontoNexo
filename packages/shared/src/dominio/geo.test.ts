@@ -16,6 +16,15 @@ describe('geocerca', () => {
     expect(evaluateGeofence('ok', { lat: -23.5515, lng: -46.6334, accuracyM: 300 }, fence).status).toBe('low_accuracy');
     expect(evaluateGeofence('ok', { lat: -23.58, lng: -46.6334, accuracyM: 300 }, fence).status).toBe('outside');
   });
+  it('desconta a margem do GPS, para que raios pequenos (2–3 m) sejam possíveis', () => {
+    const casa = { lat: 0, lng: 0, radiusM: 3 };
+    // ~10 m do centro com precisão de 8 m: cabe no raio de 3 m
+    expect(evaluateGeofence('ok', { lat: 0.00009, lng: 0, accuracyM: 8 }, casa).status).toBe('inside');
+    // ~20 m do centro com precisão de 8 m: fora
+    expect(evaluateGeofence('ok', { lat: 0.00018, lng: 0, accuracyM: 8 }, casa).status).toBe('outside');
+    // precisão de 80 m não permite afirmar nada perto do local
+    expect(evaluateGeofence('ok', { lat: 0.00018, lng: 0, accuracyM: 80 }, casa).status).toBe('low_accuracy');
+  });
   it('trata permissão negada, GPS indisponível e local sem cerca', () => {
     expect(evaluateGeofence('denied', null, fence).status).toBe('denied');
     expect(evaluateGeofence('timeout', null, fence).status).toBe('unavailable');

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, count, desc, eq, gte, inArray, isNull, lt, lte, ne, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, lte, ne, or } from 'drizzle-orm';
 import {
   calculatePeriod,
   DEFAULT_RULES,
@@ -48,6 +48,7 @@ import {
   retentionPolicies,
   users,
   workSessions,
+  closingAcknowledgements,
 } from '../../db/schema.js';
 import { AuditService } from '../../common/audit.service.js';
 import type { EmployeeScope, EmployerScope } from '../../common/auth/decorators.js';
@@ -366,7 +367,11 @@ export class GovernanceService {
     const rows: DashboardTodayRow[] = [];
     let punchesToday = 0;
     for (const e of emps) {
-      const punches = await tx.select().from(punchRecords).where(and(eq(punchRecords.employeeId, e.id), gte(punchRecords.serverTime, new Date(dayStart.getTime() - 86_400_000))));
+      const punches = await tx
+        .select()
+        .from(punchRecords)
+        .where(and(eq(punchRecords.employeeId, e.id), gte(punchRecords.serverTime, new Date(dayStart.getTime() - 86_400_000))))
+        .orderBy(asc(punchRecords.serverTime));
       const todays = punches.filter((p) => p.serverTime >= dayStart);
       punchesToday += todays.length;
       const tr = await tx.select().from(treatments).where(eq(treatments.employeeId, e.id));
@@ -385,9 +390,14 @@ export class GovernanceService {
           : expected.kind === 'workday' && expected.start && now >= localToInstant(today, expected.start, tz)
             ? 'absent'
             : 'off';
+      const lastToday = todays.at(-1);
       rows.push({
         employeeId: e.id,
         fullName: e.fullName,
+        expectedStart: expected.kind === 'workday' ? (expected.start ?? null) : null,
+        last: lastToday
+          ? { type: lastToday.type, at: lastToday.serverTime.toISOString(), locationName: lastToday.locationName, geoStatus: lastToday.geoStatus, distanceM: lastToday.distanceM, offline: lastToday.origin === 'offline_sync' }
+          : null,
         state,
         firstIn: firstIn?.toISOString() ?? null,
         lastPunchAt: todays.at(-1)?.serverTime.toISOString() ?? null,
@@ -426,6 +436,13 @@ export class GovernanceService {
         pendingCorrections: await one(tx.select({ n: count() }).from(correctionRequests).where(and(eq(correctionRequests.employerId, employerId), eq(correctionRequests.status, 'pending'), eq(correctionRequests.initiatedBy, 'employee')))),
         awaitingEmployee: await one(tx.select({ n: count() }).from(correctionRequests).where(and(eq(correctionRequests.employerId, employerId), eq(correctionRequests.status, 'pending'), eq(correctionRequests.initiatedBy, 'employer')))),
         openIncidents: await one(tx.select({ n: count() }).from(incidents).where(and(eq(incidents.employerId, employerId), ne(incidents.status, 'resolved')))),
+        awaitingAcknowledgement: await one(
+          tx
+            .select({ n: count() })
+            .from(monthlyClosings)
+            .leftJoin(closingAcknowledgements, eq(closingAcknowledgements.closingId, monthlyClosings.id))
+            .where(and(eq(monthlyClosings.employerId, employerId), eq(monthlyClosings.status, 'closed'), isNull(closingAcknowledgements.id))),
+        ),
         openDataRequests: await one(tx.select({ n: count() }).from(dataSubjectRequests).where(and(eq(dataSubjectRequests.employerId, employerId), eq(dataSubjectRequests.status, 'open')))),
       };
     });
@@ -433,7 +450,19 @@ export class GovernanceService {
     return {
       ...data,
       clockStatus: this.time.status().status,
-      recentPunches: recent.map((p) => ({ id: p.id, employeeName: p.employeeName, type: p.type, serverTime: p.serverTime, geoStatus: p.geoStatus, hasAlerts: p.alerts.length > 0 })),
+      recentPunches: recent.map((p) => ({
+        id: p.id,
+        employeeId: p.employeeId,
+        employeeName: p.employeeName,
+        type: p.type,
+        serverTime: p.serverTime,
+        geoStatus: p.geoStatus,
+        hasAlerts: p.alerts.length > 0,
+        locationName: p.locationName,
+        distanceM: p.distanceM,
+        offline: p.origin === 'offline_sync',
+        justification: p.justification,
+      })),
     };
   }
 }

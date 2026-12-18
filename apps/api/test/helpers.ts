@@ -120,7 +120,7 @@ export async function scenario(app: NestExpressApplication, opts: { cpfIndex?: n
   const contract = await owner.post(`/employees/${employeeId}/contracts`, {
     startDate: opts.contractStart ?? '2026-01-01',
     regime: 'full_time',
-    weeklyHours: 44,
+    weeklyHours: 40,
     residesAtWorkplace: false,
     breakReductionAgreement: false,
     compensation: opts.compensation ?? 'none',

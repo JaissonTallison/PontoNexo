@@ -15,8 +15,6 @@ const ROTA: Partial<Record<keyof typeof SECAO, string>> = {
   locais: '/painel/locais',
   escalas: '/painel/escalas',
   configuracoes: '/painel/configuracoes',
-  auditoria: '/painel/auditoria',
-  incidentes: '/painel/incidentes',
   privacidade: '/painel/privacidade',
   conta: '/painel/conta',
 };
@@ -24,8 +22,7 @@ const ROTA: Partial<Record<keyof typeof SECAO, string>> = {
 const GRUPOS: Array<{ title: string; keys: Array<keyof typeof SECAO> }> = [
   { title: 'Dia a dia', keys: ['inicio', 'funcionarios', 'novoFuncionario', 'funcionario', 'marcacoes', 'revisar'] },
   { title: 'Fim do mês', keys: ['fechamento', 'espelho'] },
-  { title: 'Configurar', keys: ['locais', 'escalas', 'configuracoes', 'conta'] },
-  { title: 'Mais opções', keys: ['auditoria', 'incidentes', 'privacidade'] },
+  { title: 'Configurar', keys: ['locais', 'escalas', 'configuracoes', 'privacidade', 'conta'] },
 ];
 
 function Item({ s, href }: { s: Secao; href?: string }) {
@@ -47,7 +44,7 @@ export default function Ajuda() {
       <PageHeader
         title="Ajuda e explicações"
         description="Como funciona cada tela do painel."
-        back={{ href: '/painel', label: 'Início' }}
+        back={{ href: '/painel', label: 'Hoje' }}
       />
       <div className="grid gap-4 xl:grid-cols-2">
         {GRUPOS.map((g) => (

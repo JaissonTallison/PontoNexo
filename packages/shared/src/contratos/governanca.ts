@@ -132,6 +132,10 @@ export interface DashboardTodayRow {
   workedSeconds: number;
   expectedSeconds: number;
   alerts: number;
+  /** horário previsto de entrada hoje (HH:MM), se é dia de trabalho */
+  expectedStart: string | null;
+  /** última marcação de hoje, como veio do app */
+  last: { type: string; at: string; locationName: string | null; geoStatus: string; distanceM: number | null; offline: boolean } | null;
 }
 
 export interface DashboardBadges {
@@ -164,7 +168,9 @@ export interface DashboardView {
   openIncidents: number;
   openDataRequests: number;
   clockStatus: string;
-  recentPunches: Array<{ id: string; employeeName: string; type: string; serverTime: string; geoStatus: string; hasAlerts: boolean }>;
+  recentPunches: Array<{ id: string; employeeId: string; employeeName: string; type: string; serverTime: string; geoStatus: string; hasAlerts: boolean; locationName: string | null; distanceM: number | null; offline: boolean; justification: string | null }>;
+  /** meses fechados ainda sem a ciência do funcionário no app */
+  awaitingAcknowledgement: number;
 }
 
 export const alertReviewSchema = z.object({ note: z.string().trim().min(3).max(1000) });

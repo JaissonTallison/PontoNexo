@@ -27,7 +27,7 @@ function Revisar() {
 
   return (
     <div>
-      <PageHeader {...SECAO.revisar} title="Para revisar" back={{ href: '/painel', label: 'Início' }} />
+      <PageHeader title="Para decidir" {...SECAO.revisar} back={{ href: '/painel', label: 'Hoje' }} />
       <div role="tablist" aria-label="O que revisar" className="mb-4 flex gap-1 border-b border-borda">
         {visible.map((t) => (
           <button
