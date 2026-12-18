@@ -235,7 +235,7 @@ export default function Locais() {
             rowKey={(r) => r.id}
             empty={<Empty title="Nenhum local cadastrado" description="Cadastre a residência e os locais externos autorizados, cada um com sua cerca virtual." />}
             columns={[
-              { key: 'nome', header: 'Local', cell: (r) => <span className="font-semibold">{r.name}</span> },
+              { key: 'nome', header: 'Local', cell: (r) => <span className={`font-semibold ${r.active ? '' : 'text-texto-3'}`}>{r.name}</span> },
               { key: 'tipo', header: 'Tipo', cell: (r) => LOCATION_KIND_LABEL[r.kind] },
               {
                 key: 'cerca',
@@ -243,7 +243,7 @@ export default function Locais() {
                 cell: (r) => (r.geofence ? <span className="tabular">até {r.geofence.radiusM} m · desde {formatDateBR(r.geofence.validFrom)}</span> : <Tone tone="muted">{r.kind === 'travel' ? 'Não se aplica' : 'Sem cerca vigente'}</Tone>),
               },
               { key: 'func', header: 'Funcionários autorizados', cell: (r) => <span className="tabular">{r.authorizedEmployees}</span> },
-              { key: 'sit', header: 'Situação', cell: (r) => (r.active ? 'Ativo' : <Tone tone="muted">Inativo</Tone>) },
+              { key: 'sit', header: 'Situação', cell: (r) => (r.active ? <Tone tone="ok">Ativo</Tone> : <Tone tone="error">Inativo</Tone>) },
               {
                 key: 'acoes',
                 header: '',
@@ -263,7 +263,7 @@ export default function Locais() {
                           <Target size={18} aria-hidden /> Ajustar área
                         </Button>
                       ) : null}
-                      <Button size="sm" variant="ghost" onClick={() => run(() => api.put(`/locations/${r.id}`, { name: r.name, addressLine: r.addressLine, active: !r.active }), r.active ? 'Local desativado.' : 'Local reativado.')}>
+                      <Button size="sm" variant={r.active ? 'ghostDanger' : 'ghostOk'} onClick={() => run(() => api.put(`/locations/${r.id}`, { name: r.name, addressLine: r.addressLine, active: !r.active }), r.active ? 'Local desativado.' : 'Local reativado.')}>
                         <Power size={18} aria-hidden /> {r.active ? 'Desativar' : 'Reativar'}
                       </Button>
                     </span>

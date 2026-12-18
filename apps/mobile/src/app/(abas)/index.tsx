@@ -88,8 +88,8 @@ function instrucao(ctx: PunchContextView | null, permitidos: PunchType[], tz: st
     return { titulo: 'Chegou? Toque em 1 · Entrada', detalhe: null };
   }
   if (permitidos.includes('break_end')) return { titulo: 'Em pausa. Voltou? Toque em 3', detalhe: `Pausa desde ${hora(ultima?.serverTime, tz)}` };
-  const entrada = validas.find((p) => p.type === 'clock_in');
-  return { titulo: 'Trabalhando', detalhe: `Desde ${hora(entrada?.serverTime ?? ultima?.serverTime, tz)}. Toque em 2 para pausar ou em 4 para encerrar.` };
+  const entrada = validas.find((p) => p.type === 'clock_in')?.serverTime ?? ctx?.includedToday?.find((a) => a.type === 'clock_in')?.time;
+  return { titulo: 'Trabalhando', detalhe: `Desde ${hora(entrada ?? ultima?.serverTime, tz)}. Toque em 2 para pausar ou em 4 para encerrar.` };
 }
 
 export default function Ponto() {
@@ -172,14 +172,19 @@ export default function Ponto() {
     setPrecisao(null);
     setStep('locating');
     const area = local?.kind === 'travel' ? null : (local?.geofence ?? null);
+    // a regra do empregador pode ter mudado com o app aberto: busca a atual junto com a posição
+    const atual = online ? api.get<PunchContextView>('/me/punch-context').catch(() => null) : Promise.resolve(null);
     const c = await capturarPosicao(area, setPrecisao);
     setCaptura(c);
+    const fresco = await atual;
+    if (fresco) reload();
+    const exige = fresco?.requirePresence ?? exigePresenca;
     if (c.falsa) {
       setBloqueio({ titulo: 'Localização falsa detectada', texto: 'O celular está usando um app que altera a localização. Desligue esse app para marcar o ponto.', configurar: false });
       setStep('blocked');
       return;
     }
-    if (exigePresenca) {
+    if (exige) {
       if (!local) {
         setBloqueio({ titulo: 'Nenhum local liberado', texto: 'Seu empregador ainda não liberou um local de trabalho para você. Fale com ele.', configurar: false });
         setStep('blocked');
@@ -299,8 +304,8 @@ export default function Ponto() {
           </View>
         ) : null}
 
-        <GradePonto permitidos={view.allowedNext} hoje={ctx?.today ?? []} tz={tz} ocupado={step === 'locating' ? type : null} desativado={step !== 'idle' || bloqueado} onEscolher={comecar} />
-        <RegistrosDoDia hoje={ctx?.today ?? []} tz={tz} trabalhado={hm(trabalhadoHoje(ctx?.today ?? [], now))} />
+        <GradePonto permitidos={view.allowedNext} hoje={ctx?.today ?? []} ajustes={ctx?.includedToday ?? []} tz={tz} ocupado={step === 'locating' ? type : null} desativado={step !== 'idle' || bloqueado} onEscolher={comecar} />
+        <RegistrosDoDia hoje={ctx?.today ?? []} ajustes={ctx?.includedToday ?? []} tz={tz} trabalhado={hm(trabalhadoHoje(ctx?.today ?? [], now, ctx?.includedToday ?? []))} />
 
         {mensagem ? <Aviso tom={mensagem.tone}>{mensagem.text}</Aviso> : null}
         {ctx?.staleSession ? <Aviso tom="warn">Ficou uma jornada sem saída. Marque a entrada e peça o ajuste em Pedidos.</Aviso> : null}

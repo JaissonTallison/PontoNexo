@@ -151,6 +151,9 @@ export const scheduleCreateSchema = z
       ctx.addIssue({ code: 'custom', path: ['cycleAnchorDate'], message: 'Informe a data-base e o horário do plantão.' });
     }
   });
+/** Alterar escala: os mesmos campos da nova e a data a partir da qual a versão nova vale. */
+export const scheduleReviseSchema = scheduleCreateSchema.and(z.object({ validFrom: isoDate }));
+
 export const employeeScheduleSchema = z.object({
   scheduleId: z.uuid(),
   validFrom: isoDate,

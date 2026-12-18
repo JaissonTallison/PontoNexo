@@ -12,12 +12,16 @@ export const cls = {
   rotulo: 'mb-1 block text-sm font-semibold text-texto-2',
 };
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'ghostDanger' | 'ghostOk';
 const variants: Record<Variant, string> = {
   primary: 'bg-marca text-white hover:bg-marca-2 disabled:bg-borda-forte',
   secondary: 'border border-marca/70 bg-card text-marca hover:bg-marca-suave',
   ghost: 'text-marca hover:bg-realce',
   danger: 'border border-perigo bg-card text-perigo hover:bg-perigo-suave',
+  /** ação discreta que desliga algo (desativar) */
+  ghostDanger: 'text-perigo hover:bg-perigo-suave',
+  /** ação discreta que liga algo de volta (reativar) */
+  ghostOk: 'text-acao hover:bg-acao-suave',
 };
 
 export function Button({
