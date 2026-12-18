@@ -96,8 +96,8 @@ O Railway bloqueia SMTP nos planos de entrada, então a produção usa a API HTT
 
 1. Branch a partir da `main` (`tipo/assunto`), commits em Conventional Commits.
 2. Verificação local, uma de cada vez: `pnpm verificar:codigo`, `pnpm typecheck`, `pnpm test`.
-3. Pull request com o modelo do repositório.
-4. Merge na `main`: o Railway publica a API e o painel que tiverem mudado.
+3. Pull request com o modelo do repositório; a CI no GitHub Actions roda a verificação, o build e os testes de integração.
+4. Com a CI verde, merge na `main`: o Railway publica a API e o painel que tiverem mudado.
 5. Acompanhar o deploy até `SUCCESS` e conferir `GET /api/health/ready`.
 6. Se o app mudou: gerar um APK novo e distribuir o link.
 

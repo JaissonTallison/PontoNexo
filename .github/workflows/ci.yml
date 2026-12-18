@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Código, tipos, lint e build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # versão do pnpm vem do campo packageManager do package.json
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # padrões proibidos: any, @ts-ignore, degradê, cantos e sombras fora do guia, emoji
+      - run: pnpm verificar:codigo
+
+      - run: pnpm build:shared
+
+      - run: pnpm typecheck
+
+      - name: Lint do aplicativo
+        run: pnpm --filter @pontonexo/mobile lint
+
+      - name: Build da API
+        run: pnpm --filter @pontonexo/api build
+
+      - name: Build do painel
+        run: pnpm --filter @pontonexo/web build
+
+  test:
+    name: Testes (domínio e integração com PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      # mesmas credenciais e porta do .env.example: só para a CI, sem dado real
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: pontonexo
+          POSTGRES_PASSWORD: pontonexo_dev
+          POSTGRES_DB: pontonexo
+        ports:
+          - 5572:5432
+        options: >-
+          --health-cmd "pg_isready -U pontonexo -d pontonexo"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5572
+      PGPASSWORD: pontonexo_dev
+      POSTGRES_USER: pontonexo
+      POSTGRES_DB: pontonexo
+      APP_DB_USER: pontonexo_app
+      APP_DB_PASSWORD: pontonexo_app_dev
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # papel da aplicação (sujeito a RLS) e banco de testes, como no docker compose local
+      - name: Papéis do banco
+        run: sh infra/postgres/init/01-papeis.sh
+
+      # .env a partir do .env.example, com chaves geradas na hora (descartadas ao fim do job)
+      - name: Chaves de teste
+        run: pnpm chaves:gerar > /dev/null
+
+      - run: pnpm build:shared
+
+      - name: Testes de domínio (shared)
+        run: pnpm --filter @pontonexo/shared test
+
+      - name: Testes de integração (API)
+        run: pnpm --filter @pontonexo/api test
