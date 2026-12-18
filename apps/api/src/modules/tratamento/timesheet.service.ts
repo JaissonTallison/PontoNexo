@@ -33,6 +33,7 @@ import {
 import { notFound } from '../../common/errors.js';
 import { TenantDb } from '../../common/tenant.js';
 import { loadHolidays, loadScheduleContext } from '../escalas/schedules.service.js';
+import type { EspelhoPeriodo } from './espelho-html.js';
 
 type TreatmentRow = typeof treatments.$inferSelect;
 
@@ -87,6 +88,37 @@ export class TimesheetService {
 
   run(employerId: string, employeeId: string, month: string): Promise<TimesheetView> {
     return this.tenant.run(employerId, (tx) => this.compute(tx, employerId, employeeId, month));
+  }
+
+  /** Espelho de um período qualquer (dia, semana ou mês), juntando os meses que ele atravessa. */
+  async period(employerId: string, employeeId: string, from: string, to: string, systemVersion: string): Promise<EspelhoPeriodo> {
+    const months: string[] = [];
+    for (let m = from.slice(0, 7); m <= to.slice(0, 7); ) {
+      months.push(m);
+      const [y, mo] = m.split('-').map(Number) as [number, number];
+      m = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`;
+    }
+    const views: TimesheetView[] = [];
+    for (const m of months) views.push(await this.run(employerId, employeeId, m));
+    const base = views[views.length - 1]!;
+    const seen = new Set<string>();
+    return {
+      from,
+      to,
+      base,
+      days: views.flatMap((v) => v.days).filter((d) => d.date >= from && d.date <= to),
+      treatments: views
+        .flatMap((v) => v.treatments)
+        .filter((t) => {
+          if (seen.has(t.id)) return false;
+          seen.add(t.id);
+          const day = t.absenceDate ?? (t.effectiveTime ? localDate(new Date(t.effectiveTime), base.timezone) : null);
+          return !day || (day >= from && day <= to);
+        }),
+      closings: views.map((v) => v.closing).filter((c): c is NonNullable<TimesheetView['closing']> => c !== null),
+      generatedAt: new Date(),
+      systemVersion,
+    };
   }
 
   /**
@@ -155,6 +187,7 @@ export class TimesheetService {
     const result = calculatePeriod({ dates, tz, punches: eff, expected, justifiedDates: justified, rules, now: new Date() });
 
     const nsrOf = new Map(originals.map((p) => [p.id, p.nsr]));
+    const receivedOf = new Map(originals.map((p) => [p.id, p.receivedAt]));
     const monthTreatments = allTreatments.filter((t) => {
       const date = t.absenceDate ?? (t.effectiveTime ? localDate(t.effectiveTime, tz) : null);
       const target = t.punchRecordId ? originals.find((p) => p.id === t.punchRecordId) : undefined;
@@ -175,7 +208,7 @@ export class TimesheetService {
       month,
       timezone: tz,
       contract: contract
-        ? { regime: CONTRACT_REGIME_LABEL[contract.regime], weeklyHours: contract.weeklyMinutes / 60, compensation: COMPENSATION_LABEL[contract.compensation] }
+        ? { regime: CONTRACT_REGIME_LABEL[contract.regime], weeklyHours: contract.weeklyMinutes / 60, compensation: COMPENSATION_LABEL[contract.compensation], startDate: contract.startDate }
         : null,
       days: result.days.map((d) => {
         const refs = new Set(d.sessions.flatMap((s) => s.refs));
@@ -189,7 +222,7 @@ export class TimesheetService {
             missingClockOut: s.missingClockOut,
           })),
           orphans: d.orphans.map((o) => ({ type: o.type, at: o.at.toISOString() })),
-          punches: dayEff.map((p) => ({ ref: p.ref, type: p.type, at: p.at.toISOString(), source: p.source, nsr: nsrOf.get(p.ref) ?? null })),
+          punches: dayEff.map((p) => ({ ref: p.ref, type: p.type, at: p.at.toISOString(), source: p.source, nsr: nsrOf.get(p.ref) ?? null, receivedAt: receivedOf.get(p.ref)?.toISOString() ?? null })),
           disregarded: originals
             .filter((p) => disregarded.has(p.id) && localDate(p.serverTime, tz) === d.date)
             .map((p) => ({ id: p.id, nsr: p.nsr, type: p.type, at: p.serverTime.toISOString() })),

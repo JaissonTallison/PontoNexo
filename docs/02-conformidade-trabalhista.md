@@ -9,7 +9,7 @@ Fonte: LC 150/2015, texto atualizado da Câmara dos Deputados (inclui a Lei 15.4
 | Dispositivo | Regra | Como o sistema trata |
 |---|---|---|
 | art. 12 | Registro do horário "por qualquer meio manual, mecânico ou eletrônico, desde que idôneo" | Registro eletrônico com hora do servidor, NSR, hash encadeado, imutabilidade no banco e comprovante assinado |
-| art. 2º | 8 h/dia, 44 h/semana; extra ≥ 50%; § 4º–5º compensação: 40 primeiras horas pagas, saldo em até 1 ano; § 8º domingo/feriado não compensado em dobro | Espelho calcula previsto, excedente, faltas, domingos/feriados e compensação de referência |
+| art. 2º | 8 h/dia, 44 h/semana (limite semanal reduzido pela EC 141/2026, ver abaixo); extra ≥ 50%; § 4º–5º compensação: 40 primeiras horas pagas, saldo em até 1 ano; § 8º domingo/feriado não compensado em dobro | Espelho calcula previsto, excedente, faltas, domingos/feriados e compensação de referência |
 | art. 3º | Tempo parcial até 25 h | Validação no contrato |
 | art. 10 | 12×36 por acordo escrito; feriados compensados | Escala de ciclo; feriado não gera excedente; exige referência ao acordo |
 | art. 11 | Viagem com acordo escrito | Local tipo "viagem" sem cerca; acordo no contrato |
@@ -19,6 +19,20 @@ Fonte: LC 150/2015, texto atualizado da Câmara dos Deputados (inclui a Lei 15.4
 | art. 16 | DSR 24 h, feriados | Feriados nacionais por lei federal + cadastro local |
 | art. 19 | CLT subsidiária | Limite de 2 h extras/dia (CLT 59) e intervalo acima de 6 h (CLT 71) usados como referência — **validar** |
 | arts. 42–43 | Guarda enquanto não prescrever (5 anos, até 2 após o fim) | Retenção de 1.825 dias para registros; eliminação manual documentada |
+
+## EC 141/2026: fim da escala 6x1 (conferido em 17/12/2026)
+
+Fontes: texto da emenda no Planalto (DOU de 16/10/2026) e matérias de 15 e 16/12/2026 sobre a decisão do STF (ADIs 8.041, 8.042, 8.051 e 8.052). O acórdão ainda não foi publicado.
+
+| Regra | Como o sistema trata |
+|---|---|
+| Jornada normal de até 8 h/dia e, por semana, **44 h até 15/12/2026, 42 h de 16/12/2026 a 15/12/2027 e 40 h a partir de 16/12/2027** (art. 6º da EC). Vale para domésticos (CF, art. 7º, § 1º; Decreto 13.173/2026). | `weeklyLimitHours(data)`. Contrato em vigor não aceita horas semanais acima do limite de hoje; contrato já encerrado segue o limite da data de início. O painel mostra o limite no campo. |
+| **2 dias de repouso semanal remunerado** desde 16/12/2026, um deles de preferência no domingo; folgas seguidas ou alternadas (Portaria MTE 2.041/2026). | Horário semanal com mais de 5 dias de trabalho é recusado ("a semana precisa de 2 dias de folga"). |
+| Sem redução de salário; quem já trabalha 40 h ou menos não tem redução, mas ganha a 2ª folga. | Fora do sistema (folha de pagamento). |
+| 12x36 continua permitida, com média mensal dentro do limite. | Escala de ciclo continua aceita. |
+| Divisor da hora: 220 (44 h), 210 (42 h), 200 (40 h). | Fora do sistema (folha). O espelho conta horas, não valores. |
+
+**Pendências:** (1) durante a transição, o STF admite 8h24 em 5 dias sem adicional automático; o MTE diz que o excedente sem acordo é hora extra. O sistema calcula excedente pela jornada prevista do horário cadastrado, então o empregador decide cadastrando 8 h ou 8h24. **Validar com advogado.** (2) Contratos de 44 h assinados antes de 16/12/2026 precisam ser ajustados pelo empregador; o sistema não altera contrato existente sozinho.
 
 ## Portaria MTP 671/2021 e REP-P
 
@@ -39,6 +53,9 @@ Fonte: Perguntas e Respostas do MTE (gov.br) sobre a Portaria 671.
 | AFD / AEJ | **Não gerados.** Exportações CSV/JSON são de conferência, não substituem AFD/AEJ |
 | Comprovante | Gerado a cada marcação, com NSR, empregador, trabalhador, data/hora, local, hash e assinatura Ed25519 do sistema. **Não é PAdES/ICP-Brasil.** Disponível ao funcionário a qualquer tempo e imprimível em PDF pelo navegador |
 | Tratamento | Inclusão, desconsideração e abono, sem alterar originais; regra das duas partes (empregador não insere marcação sem aceite do funcionário) |
+| Espelho de ponto | Um só documento para funcionário (app) e empregador (painel), dia, semana ou mês, com os itens do art. 84 da Portaria 671: identificação do empregador (nome, CPF, local de prestação) e do trabalhador (nome, CPF, função, admissão), horário contratual, emissão e período, marcações registradas com NSR, marcações tratadas com tipo e motivo, duração da jornada com a hora noturna reduzida (LC 150, art. 14), totais, declaração e assinaturas. **Validar com contador ou advogado** se o empregador precisa de algum campo a mais (ex.: matrícula do eSocial) |
+| Local da marcação | O empregador escolhe: **também fora, com justificativa (padrão)** ou só dentro da área (raio que ele define). Ao ativar a restrição, o painel mostra o aviso de risco jurídico (registro fiel da jornada, LC 150 art. 12) e pede confirmação. Recusa fora da área não impede o registro da jornada: o funcionário pede o ajuste em Pedidos e o empregador aprova (regra das duas partes). **Validar com advogado** se a recusa automática é adequada a cada caso (trabalho externo, viagem); para esses casos existem os locais do tipo externo e viagem |
+| Marcação sem internet | Vale a **hora do toque**, estimada com o relógio do servidor (diferença medida pelo app quando online), dentro de limites (depois da marcação anterior, até 72 h). O comprovante mostra também a hora em que o servidor recebeu; o empregador vê a ocorrência "feita sem internet". Evita que a jornada real seja deslocada para a hora em que a internet voltou |
 | Hora oficial | Relógio do servidor + monitor SNTP (NTP.br) com incidente em caso de defasagem. Sincronização com a Hora Legal Brasileira depende do NTP do host |
 
 ## Integração com REP-P de terceiros (não implementada)

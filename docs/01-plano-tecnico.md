@@ -11,8 +11,10 @@ Data: 19/10/2026. Documento vivo: cada decisão nova entra aqui com a data.
 ## 2. Arquitetura
 
 ```
-apps/web  (Next.js 16, PWA)        apps/api (NestJS 12)                PostgreSQL 17
- ├─ /app      funcionário (celular) ─┐ ├─ auth, sessões, permissões        ├─ RLS por empregador
+apps/mobile (Expo SDK 58, Android)  apps/api (NestJS 12)                PostgreSQL 17
+ └─ app do funcionário (token) ──────┐ ├─ auth, sessões, permissões        ├─ RLS por empregador
+apps/web  (Next.js 16)               │ │
+ ├─ /app      orienta a usar o app   │ │
  ├─ /painel   empregador            ─┼─► ├─ cadastros, escalas, locais     ├─ gatilhos de imutabilidade
  └─ service worker (fila offline)    │   ├─ registrador (marcações, NSR)   └─ papel de aplicação sem
                                      │   ├─ tratamento (correções)            UPDATE/DELETE nos registros
@@ -34,9 +36,9 @@ packages/shared  contratos Zod (API e formulários) + regras de domínio puras (
 | Hora oficial | A hora oficial é a do servidor (UTC), no instante em que a marcação é recebida. A hora do celular é guardada apenas como evidência. Um monitor SNTP mede a defasagem do relógio do servidor contra servidores NTP configuráveis (padrão NTP.br) e grava cada medição. Defasagem acima do limite abre um incidente e marca as marcações com `clock_status = drift`. Em produção, o host precisa de chrony/NTP ativo. |
 | Sequência | Validada no servidor, com bloqueio por empregador dentro da transação. Entrada → (início de intervalo → fim de intervalo)* → saída. Múltiplos intervalos são permitidos. Uma jornada aberta há mais de 20 h fica pendente de revisão, e a próxima marcação válida volta a ser a entrada. |
 | Duplicidade e repetição | `client_request_id` (UUID gerado no aparelho) é único por funcionário: reenviar o mesmo pedido devolve a mesma marcação. Duas marcações com menos de 30 s de intervalo são recusadas. Há limite de requisições por usuário e por IP. |
-| Localização | A posição é capturada apenas no momento da marcação, nunca em segundo plano. Fora do raio, com precisão baixa ou sem GPS, a marcação é **aceita com ocorrência** e exige justificativa; nunca há penalidade automática. O raio é configurável por local, começando em 100 m. |
+| Localização | A posição é capturada pelo GPS do celular apenas no momento da marcação (funciona sem Wi-Fi), nunca em segundo plano. O empregador define o raio de cada local (de 2 a 5000 m; padrão 30 m) e escolhe a regra: **só dentro da área** (padrão: fora dela a marcação é recusada e o funcionário pede ajuste em Pedidos) ou **fora com justificativa** (aceita com ocorrência). A distância desconta a margem de erro do GPS (até 50 m), então raios de 2 ou 3 m são possíveis. O app recusa posição de app de localização falsa. Nunca há penalidade automática. |
 | Wi-Fi | Navegadores (Android e iOS) **não expõem** SSID/BSSID a páginas web. Por isso, a v1 não usa Wi-Fi como evidência: registra apenas o tipo de conexão, quando o navegador informa. Isso está declarado na interface e na documentação. |
-| Offline | Sem conexão, o app guarda a **tentativa** localmente e mostra "pendente de envio — ainda não registrada". Ao reconectar, envia a tentativa. O servidor registra com a hora do recebimento e anota a hora informada pelo aparelho numa ocorrência. Ajustar a hora exige solicitação de correção. Nada se perde em silêncio. |
+| Offline | Sem conexão, o app guarda a **tentativa** localmente e mostra "pendente de envio — ainda não registrada". Ao reconectar, envia a tentativa. O servidor registra pela **hora do toque**: a hora do aparelho corrigida pela diferença de relógio que o app mediu na última vez em que esteve online (`deviceClockOffsetMs`). Ela só vale entre a marcação anterior (+30 s) e o recebimento, até 72 h para trás; senão fica a hora do recebimento. A hora do recebimento fica guardada (`received_at`, coberta pelo hash), aparece no comprovante e numa ocorrência "feita sem internet" para o empregador revisar. Ajustar a hora depois exige solicitação de correção. Nada se perde em silêncio. |
 | Correções | Os registros originais nunca mudam: gatilhos no banco bloqueiam `UPDATE` e `DELETE`, e o papel da aplicação não tem essas permissões. Uma correção é um **tratamento**, que pode ser inclusão, desconsideração (marcação indevida) ou abono de ausência. Cada tratamento guarda o valor anterior, o valor posterior, o motivo, o responsável e a data. **Regra das duas partes:** quem pede não decide. Se o funcionário pede, o empregador decide; se o empregador propõe, o funcionário aceita ou contesta. |
 | Fechamento | O fechamento gera uma fotografia do espelho do mês, com *hash*. Mês fechado não aceita tratamento até ser reaberto, e reabrir exige motivo e fica auditado. O funcionário registra ciência. |
 | Separação de dados | A jornada prevista vem das escalas com vigência, as marcações realizadas de `punch_records`, os ajustes aprovados de `treatments` e o espelho/cálculo é sempre derivado, nunca gravado por cima. |
@@ -60,10 +62,10 @@ O DDL completo está em `apps/api/src/db/schema.ts` e as migrações em `apps/ap
 
 | Papel | Pode |
 |---|---|
-| `employer_owner` | Tudo dentro do empregador: cadastros, decidir correções, fechar e reabrir mês, usuários, retenção, integrações, incidentes, LGPD. **Não edita marcações**: não existe rota para isso. |
-| `employer_manager` | Operação do dia a dia: cadastros, decidir correções, relatórios. Não gerencia usuários, configurações nem fechamento. |
-| `accountant` | Somente leitura: espelhos, relatórios, exportações. |
-| `employee` | Os próprios dados: marcar ponto, histórico, comprovantes, correções, ciência, privacidade. |
+| `employer_owner` | Tudo dentro do empregador: cadastros, decidir correções, fechar e reabrir mês, retenção, LGPD. **Não edita marcações**: não existe rota para isso. |
+| `employee` | Os próprios dados, pelo aplicativo: marcar ponto, histórico, comprovantes, correções, ciência, privacidade. |
+
+Gestor delegado e contador foram retirados em 17/12/2026 (sistema simples: só empregador e funcionário). A migração `0011` desativa esses vínculos sem apagá-los, para a auditoria continuar apontando para quem fez cada ação. Para mandar o espelho ao contador, o empregador usa a exportação da Folha do mês.
 
 ## 6. API
 
@@ -76,7 +78,7 @@ Documentação OpenAPI gerada dos próprios schemas Zod em `/api/docs` (UI) e `/
 3. Registrador: marcação, sequência, geocerca, comprovante, ocorrências, offline.
 4. Tratamento: solicitações, decisões, espelho, fechamento.
 5. Governança: auditoria, incidentes, monitor de hora, retenção, LGPD, exportações, webhooks, backup.
-6. Interface: PWA do funcionário e painel do empregador.
+6. Interface: aplicativo do funcionário (Expo) e painel web do empregador.
 7. Testes (unitários, integração com banco real, ponta a ponta) e documentação de operação.
 
 ## 8. Riscos
@@ -90,3 +92,29 @@ Documentação OpenAPI gerada dos próprios schemas Zod em `/api/docs` (UI) e `/
 | Perda de dados offline | A fila fica no IndexedDB, o status "pendente" é explícito e o servidor aceita o reenvio de forma idempotente. |
 | Administrador alterando histórico | Gatilhos no banco, papel sem `UPDATE`/`DELETE`, regra das duas partes e auditoria encadeada. |
 | Vazamento de dados pessoais | RLS, minimização (sem salário, sem biometria), logs técnicos sem coordenadas nem CPF, backups cifrados. |
+
+## Decisões de 17/12/2026
+
+- **App nativo para o funcionário.** A área `/app` da web foi retirada; o funcionário usa o aplicativo PontoNexo (`apps/mobile`, Expo SDK 58, Expo Router). As regras e os contratos continuam em `packages/shared`, usados pela API, pela web e pelo app.
+- **Presença no local (regra do empregador).** Coluna `employers.require_presence` (padrão `true`, migração 0012) e raio mínimo de 2 m. Com a regra ligada, a API recusa a marcação fora da área (`OUTSIDE_AREA`) ou em local não autorizado (`LOCATION_NOT_ALLOWED`); o app confere antes, pelo GPS, e acompanha as leituras por até 15 s para ficar com a mais precisa. `expo-haptics` foi adicionado para a vibração de confirmação.
+- **Login do app por token.** `POST /auth/login` com `client: "app"` devolve o token no corpo (sem cookie, sessão de 30 dias). O app guarda o token no armazenamento seguro do celular (`expo-secure-store`) e envia `Authorization: Bearer`. Nesse caminho não há conferência anti-CSRF, porque o navegador nunca envia esse cabeçalho sozinho; com cookie, o CSRF continua obrigatório. Sair revoga a sessão no servidor.
+- **Só empregador e funcionário.** Ver a seção 5.
+- **EC 141/2026 (fim da escala 6x1).** Limite semanal por data (44 h até 15/12/2026, 42 h desde 16/12/2026, 40 h a partir de 16/12/2027) e 2 folgas semanais desde 16/12/2026, em `packages/shared/src/dominio/ec141.ts`. Detalhes em `docs/02-conformidade-trabalhista.md`.
+- **Painel enxuto.** Saíram do menu Auditoria, Incidentes, Integrações, Hora oficial e Usuários. A auditoria, o monitor de hora e o registro de incidentes continuam funcionando na API; só a tela saiu.
+
+
+## Auditoria de 18/12/2026
+
+**Corrigido**
+- App aberto **sem internet** caía no login e não deixava marcar: agora usa a cópia de "quem sou eu" guardada no celular (`pn_me`) e a marcação vai para a fila.
+- Fila sem internet não tinha dono: em celular compartilhado, a marcação de uma pessoa sairia na sessão de outra. Cada item guarda o `userId` e só é enviado pela sessão desse usuário.
+- Sessão vencida durante o envio da fila marcava a marcação como "não aceita": agora ela continua na fila e sai depois do novo login.
+- Sessão do app vencia em 30 dias fixos: agora renova a cada uso (30 dias sem usar).
+- Espelho de ponto: marcação feita sem internet aparece com **S** e a hora em que o servidor recebeu; o documento sai com política de conteúdo própria (sem scripts, formulários ou recursos externos).
+- Documentação interativa da API (`/api/docs`) desligada em produção.
+
+**Riscos conhecidos (aceitos ou para decidir)**
+- A hora do toque de uma marcação sem internet é informada pelo celular. Limites: entre a marcação anterior e o recebimento, até 72 h; sempre gera ocorrência para o empregador e aparece com S no espelho. Quem chamar a API diretamente com `offline: true` consegue escolher a hora dentro desse limite; reduzir a janela ou exigir aprovação do empregador para marcações tardias é decisão de negócio.
+- Lembretes de marcação (`reminders.job.ts`) usam push da web; o app nativo ainda não recebe notificações.
+- Sem testes automatizados do app (só typecheck, lint e montagem do pacote); os testes de navegador do painel não rodaram nesta rodada.
+- Sem certificação REP-P (AFD/AEJ, ICP-Brasil, INPI): registro eletrônico do art. 12 da LC 150, não "ponto homologado".

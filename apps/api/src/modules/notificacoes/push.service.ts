@@ -85,7 +85,7 @@ export class PushService {
     const rows = await this.db
       .select({ userId: userRoles.userId })
       .from(userRoles)
-      .where(and(eq(userRoles.employerId, employerId), eq(userRoles.active, true), inArray(userRoles.roleCode, ['employer_owner', 'employer_manager'])));
+      .where(and(eq(userRoles.employerId, employerId), eq(userRoles.active, true), eq(userRoles.roleCode, 'employer_owner')));
     let n = 0;
     for (const r of rows) n += await this.sendToUser(r.userId, payload);
     return n;

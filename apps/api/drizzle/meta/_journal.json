@@ -78,6 +78,27 @@
       "when": 1792466085698,
       "tag": "0010_funcoes_padrao",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797557651284,
+      "tag": "0011_somente_empregador_funcionario",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797561974902,
+      "tag": "0012_presenca_no_local",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797564954749,
+      "tag": "0013_hora_do_toque_e_justificativa",
+      "breakpoints": true
     }
   ]
 }

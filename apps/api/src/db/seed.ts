@@ -51,6 +51,7 @@ function client() {
   return {
     get: async (p: string) => take(await agent.get(`/api${p}`), `GET ${p}`),
     post: async (p: string, body: object = {}) => take(await agent.post(`/api${p}`).set('x-csrf-token', csrf).set('origin', origin).send(body), `POST ${p}`),
+    put: async (p: string, body: object = {}) => take(await agent.put(`/api${p}`).set('x-csrf-token', csrf).set('origin', origin).send(body), `PUT ${p}`),
   };
 }
 
@@ -73,20 +74,18 @@ await titular.post('/auth/signup', {
   employer: { displayName: 'Residência Duarte', legalName: 'Helena Duarte (fictícia)', cpf: cpf(314159265) },
   acceptTerms: true,
 });
-await titular.post('/users/invite', { name: 'Ricardo Duarte (fictício)', email: 'gestor@pontonexo.local', role: 'employer_manager' });
-await titular.post('/users/invite', { name: 'Escritório Contábil Exemplo', email: 'contador@pontonexo.local', role: 'accountant' });
 
 const cozinheira = (await titular.post('/job-roles', { name: 'Cozinheira', description: 'Preparo das refeições da família' })).body.id;
 const cuidador = (await titular.post('/job-roles', { name: 'Cuidador', description: 'Acompanhamento noturno de pessoa idosa' })).body.id;
 
-const res = (await titular.post('/locations', { name: 'Residência', kind: 'residence', addressLine: 'Endereço fictício, São Paulo/SP', geofence: { lat: -23.561414, lng: -46.655881, radiusM: 100, validFrom: '2026-01-01' } })).body.id;
+const res = (await titular.post('/locations', { name: 'Residência', kind: 'residence', addressLine: 'Endereço fictício, São Paulo/SP', geofence: { lat: -23.561414, lng: -46.655881, radiusM: 30, validFrom: '2026-01-01' } })).body.id;
 const campo = (await titular.post('/locations', { name: 'Casa de campo', kind: 'external', addressLine: 'Endereço fictício, Atibaia/SP', geofence: { lat: -23.116932, lng: -46.550191, radiusM: 150, validFrom: '2026-01-01' } })).body.id;
 const viagem = (await titular.post('/locations', { name: 'Acompanhamento em viagem', kind: 'travel', addressLine: null, geofence: null })).body.id;
 
 const semana = (await titular.post('/schedules', {
-  name: 'Seg a sex 8h–17h, sáb 8h–12h',
+  name: 'Seg a sex 8h–17h (5x2, 40 h)',
   kind: 'weekly',
-  days: [...[1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: '08:00', end: '17:00', breakMinutes: 60 })), { weekday: 6, start: '08:00', end: '12:00', breakMinutes: 0 }],
+  days: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start: '08:00', end: '17:00', breakMinutes: 60 })),
 })).body.id;
 const plantao = (await titular.post('/schedules', { name: 'Plantão 12×36 noturno', kind: 'cycle_12x36', cycleAnchorDate: '2026-09-01', cycleStart: '19:00', cycleEnd: '07:00', cycleBreakMinutes: 60 })).body.id;
 await titular.post('/holidays', { date: '2026-01-25', name: 'Aniversário de São Paulo', scope: 'municipal' });
@@ -94,7 +93,7 @@ await titular.post('/holidays', { date: '2026-01-25', name: 'Aniversário de Sã
 const maria = (await titular.post('/employees', { fullName: 'Maria Aparecida Souza (fictícia)', cpf: cpf(271828182), email: 'maria@pontonexo.local', phone: '(11) 90000-0001', jobRoleId: cozinheira })).body.id;
 const jose = (await titular.post('/employees', { fullName: 'José Carlos Lima (fictício)', cpf: cpf(161803398), email: 'jose@pontonexo.local', phone: '(11) 90000-0002', jobRoleId: cuidador })).body.id;
 
-await titular.post(`/employees/${maria}/contracts`, { jobRoleId: cozinheira, startDate: '2025-03-10', regime: 'full_time', weeklyHours: 44, residesAtWorkplace: false, breakReductionAgreement: false, compensation: 'lc150_bank', travelAgreement: true, writtenAgreementRef: 'Acordo de compensação e de viagem assinados em 10/03/2025' });
+await titular.post(`/employees/${maria}/contracts`, { jobRoleId: cozinheira, startDate: '2025-03-10', regime: 'full_time', weeklyHours: 40, residesAtWorkplace: false, breakReductionAgreement: false, compensation: 'lc150_bank', travelAgreement: true, writtenAgreementRef: 'Acordo de compensação e de viagem assinados em 10/03/2025' });
 await titular.post(`/employees/${jose}/contracts`, { jobRoleId: cuidador, startDate: '2026-08-01', regime: 'shift_12x36', weeklyHours: 42, residesAtWorkplace: false, breakReductionAgreement: false, compensation: 'none', travelAgreement: false, writtenAgreementRef: 'Acordo 12x36 assinado em 01/08/2026' });
 for (const l of [res, campo, viagem]) await titular.post(`/employees/${maria}/locations`, { locationId: l, validFrom: '2026-01-01' });
 await titular.post(`/employees/${jose}/locations`, { locationId: res, validFrom: '2026-08-01' });
@@ -176,6 +175,7 @@ await mariaApp.post('/corrections', { kind: 'justify_absence', absenceDate: '202
 
 await app.close();
 await owner.end();
+
 console.log(`Seed concluído. Acesso (senha ${SENHA}):
   titular@pontonexo.local  — empregadora (painel)
   gestor@pontonexo.local   — gestor delegado

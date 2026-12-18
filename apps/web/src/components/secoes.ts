@@ -50,7 +50,7 @@ export const SECAO = {
   espelho: s(
     'Espelho por funcionário',
     'O mês de uma pessoa, dia a dia, pronto para imprimir.',
-    'Escolha o funcionário e o mês para ver, dia a dia, o horário previsto, as marcações, as horas trabalhadas e os ajustes. "Imprimir" gera o documento com os campos de assinatura.',
+    'Escolha o funcionário e o mês para ver, dia a dia, o horário previsto, as marcações, as horas trabalhadas e os ajustes. "Espelho para imprimir" abre o espelho de ponto oficial (o mesmo que o funcionário recebe no app), com os campos de assinatura: imprima ou salve em PDF.',
   ),
   locais: s(
     'Casa e locais',
@@ -63,19 +63,9 @@ export const SECAO = {
     'O horário diz em que dias e horas cada funcionário trabalha. Ele serve para os lembretes no celular e para calcular atrasos e horas extras. Na aba Feriados, confira e acrescente os feriados da sua cidade.',
   ),
   configuracoes: s(
-    'Usuários e dados',
-    'Dados da casa, quem acessa o painel e integrações.',
-    'Confira os dados da casa que saem nos documentos, convide outra pessoa para ajudar no painel (por exemplo, um gestor) e, se usar outro sistema, cadastre a integração.',
-  ),
-  auditoria: s(
-    'Auditoria',
-    'Histórico de tudo o que foi feito no sistema.',
-    'Registro de tudo o que foi feito no sistema: o quê, por quem e quando. "Verificar integridade" confirma que nenhum registro foi alterado depois de gravado.',
-  ),
-  incidentes: s(
-    'Incidentes',
-    'Problemas de segurança registrados e o que foi feito.',
-    'Use se acontecer algum problema de segurança, como senha vazada ou celular perdido. Registre o que houve e o que foi feito; a LGPD pede esse registro.',
+    'Dados da casa',
+    'Nome, endereço e fuso horário que saem nos documentos.',
+    'Confira os dados da casa que aparecem nos comprovantes e no espelho do mês. Aqui você também baixa uma cópia de todos os dados.',
   ),
   privacidade: s(
     'Privacidade (LGPD)',

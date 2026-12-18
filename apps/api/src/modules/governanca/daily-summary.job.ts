@@ -67,7 +67,7 @@ export class DailySummaryJob implements OnModuleInit, OnModuleDestroy {
         .select({ email: users.email, name: users.name })
         .from(userRoles)
         .innerJoin(users, eq(users.id, userRoles.userId))
-        .where(and(eq(userRoles.employerId, employerId), eq(userRoles.active, true), inArray(userRoles.roleCode, ['employer_owner', 'employer_manager']), eq(users.status, 'active')));
+        .where(and(eq(userRoles.employerId, employerId), eq(userRoles.active, true), eq(userRoles.roleCode, 'employer_owner'), eq(users.status, 'active')));
       for (const r of recipients) {
         const body = renderEmail(
           {

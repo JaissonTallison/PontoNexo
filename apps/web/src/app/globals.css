@@ -130,15 +130,6 @@ button {
     color: #000;
     font-size: 9pt;
   }
-  .espelho-impressao {
-    padding: 12mm 12mm 10mm;
-  }
-  .espelho-impressao thead {
-    display: table-header-group;
-  }
-  .espelho-impressao tr {
-    break-inside: avoid;
-  }
   * {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;

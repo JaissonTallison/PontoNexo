@@ -55,7 +55,8 @@ export function ReceiptDocument({ r }: { r: ReceiptView & { publicKeyPem?: strin
         <dl className="mt-1">
           {row('Local', p.location ?? 'Outro local')}
           {row('Localização no momento', GEO_STATUS_LABEL[p.geoStatus])}
-          {row('Origem', p.origin === 'online' ? 'Online, no momento da marcação' : 'Enviada após falta de conexão (hora de recebimento)')}
+          {row('Origem', p.origin === 'online' ? 'Online, no momento da marcação' : 'Feita sem internet, enviada depois')}
+          {p.receivedLocalTime ? row('Recebida pelo servidor em', p.receivedLocalTime) : null}
           {row('Fuso horário', p.timezone)}
           {row('Data e hora UTC', p.serverTimeUtc)}
         </dl>

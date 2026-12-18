@@ -79,6 +79,8 @@ export const employers = pgTable('employers', {
   addressLine: text(),
   city: text(),
   state: text(),
+  /** true: o ponto só é aceito dentro da área (cerca) do local; false: aceita fora, com justificativa. */
+  requirePresence: boolean().notNull().default(false),
   createdAt: createdAt(),
   updatedAt: createdAt(),
 });
@@ -267,7 +269,7 @@ export const geofences = pgTable(
   },
   (t) => [
     index('geofences_location_idx').on(t.locationId, t.validFrom),
-    check('geofences_radius', sql`${t.radiusM} BETWEEN 25 AND 5000`),
+    check('geofences_radius', sql`${t.radiusM} BETWEEN 2 AND 5000`),
     check('geofences_lat', sql`${t.centerLat} BETWEEN -90 AND 90`),
     check('geofences_lng', sql`${t.centerLng} BETWEEN -180 AND 180`),
   ],
@@ -423,8 +425,10 @@ export const punchRecords = pgTable(
     /** Número sequencial de registro, por empregador, a partir de 1 */
     nsr: bigint({ mode: 'number' }).notNull(),
     type: punchTypeEnum().notNull(),
-    /** Hora oficial: relógio do servidor no recebimento */
+    /** Hora oficial: relógio do servidor no recebimento; em marcação offline, a hora do toque estimada com o relógio do servidor */
     serverTime: ts().notNull(),
+    /** Só em marcação enviada depois (offline): hora em que o servidor recebeu. serverTime fica com a hora do toque. */
+    receivedAt: ts(),
     deviceTime: ts(),
     deviceTimezone: text(),
     origin: punchOriginEnum().notNull(),

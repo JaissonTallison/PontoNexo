@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'PontoNexo',
     short_name: 'PontoNexo',
     description: 'Registro de ponto para trabalho doméstico',
-    start_url: '/app',
+    start_url: '/painel',
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',

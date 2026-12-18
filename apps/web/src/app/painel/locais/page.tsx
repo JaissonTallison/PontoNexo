@@ -1,10 +1,10 @@
 'use client';
 import { Check, LocateFixed, MapPinPlus, Power, Target } from 'lucide-react';
-import { DEFAULT_GEOFENCE_RADIUS_M, formatDateBR, LOCATION_KIND_LABEL, LOCATION_KINDS, type LocationKind } from '@pontonexo/shared';
+import { DEFAULT_GEOFENCE_RADIUS_M, formatDateBR, MAX_GEOFENCE_RADIUS_M, MIN_GEOFENCE_RADIUS_M, LOCATION_KIND_LABEL, LOCATION_KINDS, type LocationKind } from '@pontonexo/shared';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { useSession } from '@/components/session';
-import { Button, Card, DataTable, Dialog, Empty, ErrorState, Input, Loading, Notice, PageHeader, Select, Tone } from '@/components/ui';
+import { Button, Card, DataTable, Dialog, Empty, ErrorState, Input, Loading, Notice, PageHeader, Select, Tone, useConfirm } from '@/components/ui';
 import { SECAO } from '@/components/secoes';
 import { api, ApiError } from '@/lib/api';
 import { hojeLocal } from '@/lib/formato';
@@ -22,6 +22,74 @@ interface Loc {
   authorizedEmployees: number;
 }
 
+interface EmployerRule {
+  requirePresence: boolean;
+}
+
+/** Regra do empregador: ponto só dentro da área de um local, ou fora com justificativa. */
+function PunchRule() {
+  const { can } = useSession();
+  const { data, reload } = useResource<EmployerRule>('/employer');
+  const [busy, setBusy] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const confirm = useConfirm();
+  if (!data) return null;
+  const editable = can('employer.write');
+  const choose = async (requirePresence: boolean) => {
+    if (requirePresence === data.requirePresence) return;
+    if (requirePresence) {
+      const ok = await confirm.ask({
+        title: 'Aceitar o ponto só dentro da área?',
+        confirmLabel: 'Restringir mesmo assim',
+        danger: true,
+        message: (
+          <div className="space-y-2 text-sm">
+            <p>Fora da área, o app recusa a marcação. Se o funcionário trabalhou fora (compras, levar criança à escola, viagem, GPS fraco dentro de casa), esse horário fica sem registro até um pedido de ajuste ser aprovado.</p>
+            <p>A lei exige o registro fiel da jornada (LC 150/2015, art. 12). Um ponto que impede marcar o horário real pode ser questionado numa ação trabalhista. Na dúvida, prefira &quot;Também fora, com justificativa&quot; e revise as ocorrências.</p>
+          </div>
+        ),
+      });
+      if (!ok) return;
+    }
+    setBusy(true);
+    setErro(null);
+    try {
+      await api.put('/employer/punch-rule', { requirePresence });
+      reload();
+    } catch (e) {
+      setErro(e instanceof ApiError ? e.message : 'Não foi possível salvar.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const options = [
+    { value: false, title: 'Também fora, com justificativa (recomendado)', hint: 'O app aceita a marcação fora da área, mas o funcionário explica o motivo e você revisa em Revisar › Ocorrências. Nenhum horário trabalhado fica sem registro.' },
+    { value: true, title: 'Só dentro da área do local', hint: 'O app só deixa marcar perto do local, dentro do raio que você definir. Fora disso, o funcionário pede ajuste em Pedidos. Tem risco jurídico: leia o aviso antes de ativar.' },
+  ];
+  return (
+    <Card title="Onde o funcionário pode marcar o ponto" className="mb-4">
+      <fieldset className="grid gap-2 md:grid-cols-2" disabled={!editable || busy}>
+        <legend className="sr-only">Regra para marcar o ponto</legend>
+        {options.map((o) => {
+          const on = data.requirePresence === o.value;
+          return (
+            <label key={String(o.value)} className={`flex cursor-pointer items-start gap-3 rounded-[8px] border px-3 py-3 ${on ? 'border-marca-3 bg-marca-suave' : 'border-borda hover:bg-realce'}`}>
+              <input type="radio" name="regra-ponto" className="mt-1 size-4 accent-[var(--color-marca)]" checked={on} onChange={() => void choose(o.value)} />
+              <span>
+                <span className="block font-semibold">{o.title}</span>
+                <span className="block text-sm text-texto-2">{o.hint}</span>
+              </span>
+            </label>
+          );
+        })}
+      </fieldset>
+      <p className="mt-3 text-xs text-texto-3">A localização é conferida pelo GPS do celular no momento do toque, com ou sem Wi-Fi. Nada é coletado em segundo plano.</p>
+      {erro ? <div className="mt-3"><Notice tone="error">{erro}</Notice></div> : null}
+      {confirm.dialog}
+    </Card>
+  );
+}
+
 function FenceFields({ v, onChange, fields }: { v: { lat: string; lng: string; radiusM: string }; onChange: (v: { lat: string; lng: string; radiusM: string }) => void; fields: Record<string, string> }) {
   const [msg, setMsg] = useState<string | null>(null);
   return (
@@ -30,7 +98,7 @@ function FenceFields({ v, onChange, fields }: { v: { lat: string; lng: string; r
       <div className="grid gap-3 sm:grid-cols-3">
         <Input label="Latitude" inputMode="decimal" value={v.lat} onChange={(e) => onChange({ ...v, lat: e.target.value })} error={fields['geofence.lat'] ?? fields.lat} />
         <Input label="Longitude" inputMode="decimal" value={v.lng} onChange={(e) => onChange({ ...v, lng: e.target.value })} error={fields['geofence.lng'] ?? fields.lng} />
-        <Input label="Raio (m)" type="number" min={25} max={5000} value={v.radiusM} onChange={(e) => onChange({ ...v, radiusM: e.target.value })} error={fields['geofence.radiusM'] ?? fields.radiusM} />
+        <Input label="Raio em metros" type="number" min={MIN_GEOFENCE_RADIUS_M} max={MAX_GEOFENCE_RADIUS_M} value={v.radiusM} onChange={(e) => onChange({ ...v, radiusM: e.target.value })} error={fields['geofence.radiusM'] ?? fields.radiusM} />
       </div>
       <Button
         variant="secondary"
@@ -49,7 +117,10 @@ function FenceFields({ v, onChange, fields }: { v: { lat: string; lng: string; r
         <LocateFixed size={18} aria-hidden /> Usar a posição deste aparelho
       </Button>
       {msg ? <p className="text-sm text-texto-2">{msg}</p> : null}
-      <p className="text-xs text-texto-3">Comece com 100 m e ajuste conforme o sinal no local. Raio pequeno demais gera ocorrências por imprecisão do GPS, não por ausência.</p>
+      <p className="text-xs text-texto-3">
+        Distância máxima do centro para marcar, de {MIN_GEOFENCE_RADIUS_M} a {MAX_GEOFENCE_RADIUS_M} m. O GPS do celular tem margem de erro de alguns metros, que o
+        sistema desconta: com raio de 3 m, quem está na porta de casa consegue marcar. Para uma casa, 20 a 50 m costuma funcionar bem.
+      </p>
     </div>
   );
 }
@@ -96,7 +167,7 @@ export default function Locais() {
             <Button
               onClick={() => {
                 setF({ name: '', kind: 'residence', addressLine: '' });
-                setFence({ lat: '', lng: '', radiusM: '100' });
+                setFence({ lat: '', lng: '', radiusM: String(DEFAULT_GEOFENCE_RADIUS_M) });
                 setCreating(true);
               }}
             >
@@ -106,7 +177,8 @@ export default function Locais() {
         }
       />
       {msg ? <div className="mb-3"><Notice tone={msg.tone}>{msg.text}</Notice></div> : null}
-      <Card>
+      <PunchRule />
+      <Card title="Locais e áreas">
         {loading && !data ? (
           <Loading />
         ) : error ? (
@@ -122,8 +194,8 @@ export default function Locais() {
               { key: 'tipo', header: 'Tipo', cell: (r) => LOCATION_KIND_LABEL[r.kind] },
               {
                 key: 'cerca',
-                header: 'Cerca virtual',
-                cell: (r) => (r.geofence ? <span className="tabular">raio {r.geofence.radiusM} m · desde {formatDateBR(r.geofence.validFrom)}</span> : <Tone tone="muted">{r.kind === 'travel' ? 'Não se aplica' : 'Sem cerca vigente'}</Tone>),
+                header: 'Área para marcar',
+                cell: (r) => (r.geofence ? <span className="tabular">até {r.geofence.radiusM} m · desde {formatDateBR(r.geofence.validFrom)}</span> : <Tone tone="muted">{r.kind === 'travel' ? 'Não se aplica' : 'Sem cerca vigente'}</Tone>),
               },
               { key: 'func', header: 'Funcionários autorizados', cell: (r) => <span className="tabular">{r.authorizedEmployees}</span> },
               { key: 'sit', header: 'Situação', cell: (r) => (r.active ? 'Ativo' : <Tone tone="muted">Inativo</Tone>) },
@@ -138,12 +210,12 @@ export default function Locais() {
                           size="sm"
                           variant="ghost"
                           onClick={() => {
-                            setFence({ lat: String(r.geofence?.lat ?? ''), lng: String(r.geofence?.lng ?? ''), radiusM: String(r.geofence?.radiusM ?? 100) });
+                            setFence({ lat: String(r.geofence?.lat ?? ''), lng: String(r.geofence?.lng ?? ''), radiusM: String(r.geofence?.radiusM ?? DEFAULT_GEOFENCE_RADIUS_M) });
                             setValidFrom(hojeLocal(tz));
                             setFenceFor(r);
                           }}
                         >
-                          <Target size={18} aria-hidden /> Redefinir cerca
+                          <Target size={18} aria-hidden /> Ajustar área
                         </Button>
                       ) : null}
                       <Button size="sm" variant="ghost" onClick={() => run(() => api.put(`/locations/${r.id}`, { name: r.name, addressLine: r.addressLine, active: !r.active }), r.active ? 'Local desativado.' : 'Local reativado.')}>
@@ -173,7 +245,7 @@ export default function Locais() {
         </div>
       </Dialog>
 
-      <Dialog open={fenceFor !== null} title={`Cerca de ${fenceFor?.name ?? ''}`} onClose={() => setFenceFor(null)} footer={<Button busy={busy} onClick={() => fenceFor && run(() => api.post(`/locations/${fenceFor.id}/geofences`, { ...fencePayload(), validFrom }), 'Cerca redefinida. Marcações antigas mantêm a cerca que estava valendo.')}><Check size={18} aria-hidden /> Salvar nova cerca</Button>}>
+      <Dialog open={fenceFor !== null} title={`Área de ${fenceFor?.name ?? ''}`} onClose={() => setFenceFor(null)} footer={<Button busy={busy} onClick={() => fenceFor && run(() => api.post(`/locations/${fenceFor.id}/geofences`, { ...fencePayload(), validFrom }), 'Área ajustada. Marcações antigas continuam com a área que valia na época.')}><Check size={18} aria-hidden /> Salvar área</Button>}>
         <div className="space-y-3">
           <FenceFields v={fence} onChange={setFence} fields={fields} />
           <Input label="Vale a partir de" type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />

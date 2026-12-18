@@ -9,7 +9,7 @@ import { TimeService } from './time.service.js';
 export class TimeController {
   constructor(private readonly time: TimeService) {}
 
-  /** Hora do servidor para o app exibir (a marcação usa sempre a hora do recebimento). */
+  /** Hora do servidor para o app exibir (a marcação usa a hora do recebimento; sem internet, a hora do toque corrigida por este relógio). */
   @Public()
   @Get()
   get(): TimeView {

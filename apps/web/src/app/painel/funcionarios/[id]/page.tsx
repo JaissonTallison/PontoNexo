@@ -10,6 +10,7 @@ import {
   type CompensationRegime,
   type ContractRegime,
   type LocationKind,
+  weeklyLimitHours,
 } from '@pontonexo/shared';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -65,7 +66,7 @@ function useAction(reload: () => void) {
 }
 
 function ContractDialog({ open, onClose, employeeId, onDone, tz }: { open: boolean; onClose: () => void; employeeId: string; onDone: () => void; tz: string }) {
-  const [c, setC] = useState({ startDate: hojeLocal(tz), regime: 'full_time' as ContractRegime, weeklyHours: 44, residesAtWorkplace: false, breakReductionAgreement: false, compensation: 'none' as CompensationRegime, travelAgreement: false, writtenAgreementRef: '', notes: '' });
+  const [c, setC] = useState({ startDate: hojeLocal(tz), regime: 'full_time' as ContractRegime, weeklyHours: 40, residesAtWorkplace: false, breakReductionAgreement: false, compensation: 'none' as CompensationRegime, travelAgreement: false, writtenAgreementRef: '', notes: '' });
   const a = useAction(onDone);
   return (
     <Dialog
@@ -80,7 +81,7 @@ function ContractDialog({ open, onClose, employeeId, onDone, tz }: { open: boole
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Input label="Início" type="date" value={c.startDate} onChange={(e) => setC({ ...c, startDate: e.target.value })} error={a.fields.startDate} />
-        <Input label="Horas semanais" type="number" min={1} max={44} value={c.weeklyHours} onChange={(e) => setC({ ...c, weeklyHours: Number(e.target.value) })} error={a.fields.weeklyHours} />
+        <Input label="Horas semanais" type="number" min={1} max={weeklyLimitHours(hojeLocal(tz))} value={c.weeklyHours} onChange={(e) => setC({ ...c, weeklyHours: Number(e.target.value) })} error={a.fields.weeklyHours} hint={`Até ${weeklyLimitHours(hojeLocal(tz))} h por semana (EC 141/2026).`} />
         <div className="sm:col-span-2">
           <Select label="Regime" value={c.regime} onChange={(e) => setC({ ...c, regime: e.target.value as ContractRegime })}>
             {CONTRACT_REGIMES.map((r) => (

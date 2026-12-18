@@ -1,10 +1,10 @@
 // PontoNexo · service worker
-// Guarda só a "casca" do app (páginas e arquivos estáticos) para abrir sem internet.
-// Nunca guarda respostas da API: marcação sem conexão fica na fila local (IndexedDB) e é enviada depois.
+// Guarda só a "casca" do painel (páginas e arquivos estáticos) para abrir sem internet.
+// Nunca guarda respostas da API. O ponto do funcionário é pelo aplicativo do celular (apps/mobile).
 // Registrado com ?dev=1 em desenvolvimento: aí NÃO guarda nada em cache (só notificações).
 const DEV = new URL(self.location.href).searchParams.get('dev') === '1';
-const CACHE = 'pontonexo-v3';
-const SHELL = ['/app', '/entrar', '/offline.html', '/icon.svg', '/manifest.webmanifest'];
+const CACHE = 'pontonexo-v4';
+const SHELL = ['/painel', '/entrar', '/offline.html', '/icon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   if (DEV) {
@@ -33,7 +33,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE).then((c) => c.put(event.request, copy));
           return res;
         })
-        .catch(() => caches.match(event.request).then((r) => r || caches.match('/app') || caches.match('/offline.html'))),
+        .catch(() => caches.match(event.request).then((r) => r || caches.match('/painel') || caches.match('/offline.html'))),
     );
     return;
   }
@@ -54,7 +54,7 @@ self.addEventListener('fetch', (event) => {
 
 // Notificações (lembretes de marcação e respostas de pedidos)
 self.addEventListener('push', (event) => {
-  let data = { title: 'PontoNexo', body: '', url: '/app', tag: 'pontonexo' };
+  let data = { title: 'PontoNexo', body: '', url: '/painel', tag: 'pontonexo' };
   try {
     data = { ...data, ...event.data.json() };
   } catch (e) {
@@ -74,7 +74,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || '/app';
+  const url = (event.notification.data && event.notification.data.url) || '/painel';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const c of list) {

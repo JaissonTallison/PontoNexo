@@ -46,8 +46,8 @@ interface NavItem {
   badge?: (b: DashboardBadges) => number;
 }
 
-/** Menu em linguagem do dia a dia, na ordem em que o empregador usa. "Mais opções" fica recolhido. */
-const GROUPS: Array<{ title: string; items: NavItem[]; advanced?: boolean }> = [
+/** Menu em linguagem do dia a dia, na ordem em que o empregador usa. */
+const GROUPS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: 'Dia a dia',
     items: [
@@ -69,15 +69,7 @@ const GROUPS: Array<{ title: string; items: NavItem[]; advanced?: boolean }> = [
     items: [
       { href: '/painel/locais', label: 'Casa e locais', icon: MapPin, perm: 'employees.read' },
       { href: '/painel/escalas', label: 'Horários e feriados', icon: CalendarDays, perm: 'employees.read' },
-      { href: '/painel/configuracoes', label: 'Usuários e dados', icon: Settings, perm: 'settings.manage' },
-    ],
-  },
-  {
-    title: 'Mais opções',
-    advanced: true,
-    items: [
-      { href: '/painel/auditoria', label: 'Auditoria', icon: FileSearch, perm: 'audit.read' },
-      { href: '/painel/incidentes', label: 'Incidentes', icon: Siren, perm: 'incidents.manage', badge: (b) => b.openIncidents },
+      { href: '/painel/configuracoes', label: 'Dados da casa', icon: Settings, perm: 'settings.manage' },
       { href: '/painel/privacidade', label: 'Privacidade (LGPD)', icon: ShieldCheck, perm: 'privacy.manage', badge: (b) => b.overdueDataRequests },
     ],
   },
@@ -146,7 +138,6 @@ function TopBar({ onMenu, collapsed, badges }: { onMenu: () => void; collapsed: 
         { n: b.pendingCorrections, text: b.pendingCorrections === 1 ? 'pedido de ajuste para decidir' : 'pedidos de ajuste para decidir', href: '/painel/revisar?aba=ajustes' },
         { n: b.openAlerts, text: b.openAlerts === 1 ? 'ocorrência para revisar' : 'ocorrências para revisar', href: '/painel/revisar?aba=ocorrencias' },
         { n: b.overdueDataRequests, text: b.overdueDataRequests === 1 ? 'pedido LGPD vencido' : 'pedidos LGPD vencidos', href: '/painel/privacidade' },
-        { n: b.openIncidents, text: b.openIncidents === 1 ? 'incidente em aberto' : 'incidentes em aberto', href: '/painel/incidentes' },
       ].filter((i) => i.n > 0)
     : [];
   const total = items.reduce((a, i) => a + i.n, 0);
@@ -281,11 +272,6 @@ function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     mainRef.current?.scrollTo(0, 0);
   }, [path]);
-  const inAdvanced = GROUPS.some((g) => g.advanced && g.items.some((i) => path.startsWith(i.href)));
-  const [moreOpen, setMoreOpen] = useState(inAdvanced);
-  useEffect(() => {
-    if (inAdvanced) setMoreOpen(true);
-  }, [inAdvanced]);
   // etiqueta do item no menu recolhido (posição fixa: o menu tem rolagem própria e cortaria a etiqueta)
   const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
   const showTip = (label: string, el: HTMLElement) => {
@@ -319,10 +305,10 @@ function Shell({ children }: { children: ReactNode }) {
   if (!me.active || me.active.role === 'employee') {
     return (
       <Empty
-        title="Este acesso é do app do funcionário"
+        title="O ponto do funcionário é pelo aplicativo"
         action={
           <Link href="/app" className="font-semibold text-acao underline">
-            Ir para o app
+            Como instalar o aplicativo
           </Link>
         }
       />
@@ -371,24 +357,10 @@ function Shell({ children }: { children: ReactNode }) {
       {/* só a lista rola; logo e rodapé ficam parados */}
       <div className={`menu-rolagem min-h-0 flex-1 space-y-4 overflow-y-auto pb-3 ${mini ? 'px-2' : 'px-3'}`} onScroll={() => setTip(null)}>
         {groups.map((g) => {
-          const shown = !g.advanced || mini || moreOpen;
           const group = (
             <>
-              {mini ? (
-                <div className="mx-2 mb-2 border-t border-white/15" aria-hidden />
-              ) : g.advanced ? (
-                <button
-                  onClick={() => setMoreOpen(!moreOpen)}
-                  aria-expanded={moreOpen}
-                  className="flex w-full items-center justify-between rounded-[8px] px-3 py-1.5 text-xs font-bold tracking-wide text-white/60 uppercase hover:text-white"
-                >
-                  {g.title}
-                  <ChevronRight size={16} className={`transition-transform ${moreOpen ? 'rotate-90' : ''}`} aria-hidden />
-                </button>
-              ) : (
-                <p className="px-3 pb-1.5 text-xs font-bold tracking-wide text-white/60 uppercase">{g.title}</p>
-              )}
-              {shown ? <ul className="space-y-1">{g.items.map((i) => link(i, mini))}</ul> : null}
+              {mini ? <div className="mx-2 mb-2 border-t border-white/15" aria-hidden /> : <p className="px-3 pb-1.5 text-xs font-bold tracking-wide text-white/60 uppercase">{g.title}</p>}
+              <ul className="space-y-1">{g.items.map((i) => link(i, mini))}</ul>
             </>
           );
           return <div key={g.title}>{group}</div>;

@@ -10,6 +10,8 @@ import {
   localDate,
   MIN_SECONDS_BETWEEN_PUNCHES,
   monthRange,
+  PRESENCE_BLOCKING,
+  presenceBlockMessage,
   STALE_SESSION_HOURS,
   stateAfter,
   type AlertCode,
@@ -54,6 +56,9 @@ import { lastPunch, punchesBetween, punchViews, receiptView } from './punch-view
 
 type PunchRow = typeof punchRecords.$inferSelect;
 
+/** Uma marcação offline pode valer pela hora do toque até 72 h depois. */
+const OFFLINE_MAX_DELAY_MS = 72 * 3_600_000;
+
 /** Ocorrências que exigem justificativa do funcionário para a marcação ser aceita. */
 const NEEDS_JUSTIFICATION: ReadonlySet<AlertCode> = new Set(['outside_geofence', 'low_accuracy', 'gps_unavailable', 'gps_denied', 'unlisted_location']);
 
@@ -65,6 +70,8 @@ export const punchHashBody = (p: Omit<PunchRow, 'hash' | 'lat' | 'lng' | 'accura
   nsr: p.nsr,
   type: p.type,
   serverTime: p.serverTime.toISOString(),
+  // só entra quando existe, para os hashes das marcações antigas continuarem válidos
+  ...(p.receivedAt ? { receivedAt: p.receivedAt.toISOString() } : {}),
   deviceTime: p.deviceTime ? p.deviceTime.toISOString() : null,
   origin: p.origin,
   clockStatus: p.clockStatus,
@@ -128,6 +135,21 @@ export class PunchService {
     return s ?? null;
   }
 
+  /**
+   * Hora do toque de uma marcação feita sem internet: hora do aparelho corrigida pela diferença
+   * de relógio medida quando o app esteve online. Só vale se ficar entre a marcação anterior
+   * (+ intervalo mínimo) e o recebimento, e no máximo 72 h para trás; senão vale o recebimento.
+   */
+  private touchTime(input: PunchCreateInput, received: Date, lastAt: Date | null): { at: Date; used: boolean; reference: boolean } {
+    if (!input.offline) return { at: received, used: false, reference: false };
+    const reference = input.deviceClockOffsetMs !== null && input.deviceClockOffsetMs !== undefined;
+    const at = new Date(Date.parse(input.deviceTime) + (input.deviceClockOffsetMs ?? 0));
+    const tolerance = 60_000; // atraso de rede na medição da diferença
+    const floor = Math.max(received.getTime() - OFFLINE_MAX_DELAY_MS, lastAt ? lastAt.getTime() + MIN_SECONDS_BETWEEN_PUNCHES * 1000 : 0);
+    if (Number.isNaN(at.getTime()) || at.getTime() < floor || at.getTime() > received.getTime() + tolerance) return { at: received, used: false, reference };
+    return { at: new Date(Math.min(at.getTime(), received.getTime())), used: true, reference };
+  }
+
   private isStale(session: { startedAt: Date } | null, now: Date) {
     return session !== null && now.getTime() - session.startedAt.getTime() > STALE_SESSION_HOURS * 3600_000;
   }
@@ -137,6 +159,7 @@ export class PunchService {
     return this.tenant.run(employerId, async (tx) => {
       const [emp] = await tx.select().from(employees).where(eq(employees.id, employeeId));
       if (!emp) throw notFound('Funcionário');
+      const [employer] = await tx.select({ requirePresence: employers.requirePresence }).from(employers).where(eq(employers.id, employerId));
       const now = this.time.now();
       const today = localDate(now, timezone);
       const session = await this.openSession(tx, employeeId);
@@ -168,6 +191,7 @@ export class PunchService {
       return {
         employee: { id: emp.id, fullName: emp.fullName },
         employerName,
+        requirePresence: employer?.requirePresence ?? true,
         timezone,
         serverTime: now.toISOString(),
         clockStatus: this.time.status().status,
@@ -224,7 +248,11 @@ export class PunchService {
       return { ok: true, result: { punch: view!, receipt: receiptView(rec!), replayed: true } };
     }
 
-    const now = this.time.now();
+    const receivedNow = this.time.now();
+    const last = await lastPunch(tx, employeeId);
+    const touch = this.touchTime(input, receivedNow, last?.serverTime ?? null);
+    /** Hora oficial desta marcação: a do recebimento, ou a do toque quando foi feita sem internet. */
+    const now = touch.at;
     const today = localDate(now, timezone);
     const [emp] = await tx.select().from(employees).where(eq(employees.id, employeeId));
     if (!emp || emp.status !== 'active') throw forbidden('Cadastro de funcionário inativo. Fale com o empregador.');
@@ -243,7 +271,6 @@ export class PunchService {
         audit: { summary: `Marcação recusada: sequência inválida (${input.type} com estado ${state})`, metadata: { type: input.type, state, clientRequestId: input.clientRequestId } },
       };
     }
-    const last = await lastPunch(tx, employeeId);
     if (last && (now.getTime() - last.serverTime.getTime()) / 1000 < MIN_SECONDS_BETWEEN_PUNCHES) {
       return {
         ok: false,
@@ -278,11 +305,33 @@ export class PunchService {
     if (geo.status === 'unavailable') alerts.push({ code: 'gps_unavailable', detail: input.positionOutcome === 'timeout' ? 'Tempo esgotado ao obter a posição' : 'Aparelho não informou posição' });
     if (geo.status === 'denied') alerts.push({ code: 'gps_denied', detail: 'Permissão de localização negada no aparelho' });
 
+    // 4b) regra do empregador: ponto só dentro da área do local
+    const [employer] = await tx.select().from(employers).where(eq(employers.id, employerId));
+    if (!employer) throw notFound('Empregador');
+    if (employer.requirePresence) {
+      const reject = (code: string, message: string, details: Record<string, unknown>): Validation => ({
+        ok: false,
+        error: unprocessable(code, message, {}, details),
+        audit: { summary: `Marcação recusada: ${message}`, metadata: { type: input.type, clientRequestId: input.clientRequestId, ...details } },
+      });
+      if (!locationId || alerts.some((a) => a.code === 'unlisted_location')) {
+        return reject('LOCATION_NOT_ALLOWED', 'Escolha um dos locais autorizados pelo seu empregador.', { locationId });
+      }
+      if (fence && PRESENCE_BLOCKING.has(geo.status)) {
+        const message = presenceBlockMessage(geo.status, { locationName: locationName ?? 'local', radiusM: fence.radiusM, distanceM: geo.distanceM });
+        return reject('OUTSIDE_AREA', message, { geoStatus: geo.status, distanceM: geo.distanceM, radiusM: fence.radiusM, accuracyM: position?.accuracyM ?? null });
+      }
+    }
+
     // 5) relógios
     const deviceTime = new Date(input.deviceTime);
     const diffS = Math.round((deviceTime.getTime() - now.getTime()) / 1000);
     if (input.offline) {
-      alerts.push({ code: 'offline_submission', detail: `Hora informada pelo aparelho: ${formatLocalDateTime(deviceTime, timezone, true)}. Registrada pela hora de recebimento.` });
+      const recebida = `recebida às ${formatLocalDateTime(receivedNow, timezone, true)}`;
+      const detail = touch.used
+        ? `Marcada às ${formatLocalDateTime(now, timezone, true)} (hora do toque${touch.reference ? '' : ', pelo relógio do aparelho'}), ${recebida}.`
+        : `Hora do aparelho (${formatLocalDateTime(deviceTime, timezone, true)}) fora do aceitável; registrada pela hora de recebimento.`;
+      alerts.push({ code: 'offline_submission', detail });
     } else if (Math.abs(diffS) > DEVICE_CLOCK_TOLERANCE_SECONDS) {
       alerts.push({ code: 'device_clock_divergence', detail: `Aparelho ${diffS > 0 ? 'adiantado' : 'atrasado'} ${Math.round(Math.abs(diffS) / 60)} min` });
     }
@@ -330,6 +379,7 @@ export class PunchService {
       nsr,
       type: input.type,
       serverTime: now,
+      receivedAt: input.offline ? receivedNow : null,
       deviceTime,
       deviceTimezone: input.deviceTimezone,
       origin: input.offline ? ('offline_sync' as const) : ('online' as const),
@@ -357,16 +407,16 @@ export class PunchService {
     if (alerts.length) await tx.insert(punchAlerts).values(alerts.map((a) => ({ employerId, employeeId, punchRecordId: row!.id, code: a.code, detail: a.detail })));
 
     // 9) comprovante assinado
-    const [employer] = await tx.select().from(employers).where(eq(employers.id, employerId));
     const payload: ReceiptPayload = {
       title: 'Comprovante de Registro de Ponto do Trabalhador',
       version: 1,
       nsr,
-      employer: { name: employer!.legalName, document: employer!.documentCpf },
+      employer: { name: employer.legalName, document: employer.documentCpf },
       employee: { name: emp.fullName, cpf: emp.cpf },
       punchType: input.type,
       serverTimeUtc: now.toISOString(),
       localTime: formatLocalDateTime(now, timezone, true),
+      ...(input.offline ? { receivedLocalTime: formatLocalDateTime(receivedNow, timezone, true) } : {}),
       timezone,
       location: locationName,
       geoStatus: geo.status,
@@ -377,7 +427,7 @@ export class PunchService {
     const canonical = canonicalJson(payload);
     const [rec] = await tx
       .insert(receipts)
-      .values({ employerId, punchRecordId: row!.id, code: await this.uniqueCode(tx), payload, hash: sha256(canonical), signature: this.signer.sign(canonical), keyId: this.signer.keyId, issuedAt: now })
+      .values({ employerId, punchRecordId: row!.id, code: await this.uniqueCode(tx), payload, hash: sha256(canonical), signature: this.signer.sign(canonical), keyId: this.signer.keyId, issuedAt: receivedNow })
       .returning();
 
     await this.audit.record(tx, {

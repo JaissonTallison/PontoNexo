@@ -91,20 +91,42 @@ describe('registro de ponto', () => {
     expect(blurry.body.punch.geoStatus).toBe('low_accuracy');
   });
 
-  it('registra envio offline pela hora de recebimento e anota a hora do aparelho', async () => {
+  it('marcação feita sem internet vale pela hora do toque, corrigida pelo relógio do servidor', async () => {
     setClock(app, '2026-10-07T08:40:00');
-    const res = await punch(s.employee, 'clock_in', { offline: true, deviceTime: new Date('2026-10-07T08:02:00-03:00').toISOString() });
-    expect(res.status).toBe(201);
+    // aparelho 3 min adiantado: marcou 08:05 no relógio dele, que equivale a 08:02 no servidor
+    const res = await punch(s.employee, 'clock_in', { offline: true, deviceTime: new Date('2026-10-07T08:05:00-03:00').toISOString(), deviceClockOffsetMs: -180_000 });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body.punch.origin).toBe('offline_sync');
-    expect(res.body.punch.serverTime).toBe('2026-10-07T11:40:00.000Z');
+    expect(res.body.punch.serverTime).toBe('2026-10-07T11:02:00.000Z');
+    expect(res.body.punch.receivedAt).toBe('2026-10-07T11:40:00.000Z');
+    expect(res.body.receipt.payload.localTime).toBe('07/10/2026 08:02:00');
+    expect(res.body.receipt.payload.receivedLocalTime).toBe('07/10/2026 08:40:00');
     const alert = res.body.punch.alerts.find((a: { code: string }) => a.code === 'offline_submission');
-    expect(alert.detail).toContain('07/10/2026 08:02:00');
+    expect(alert.detail).toContain('08:02:00 (hora do toque)');
+    expect(alert.detail).toContain('recebida às 07/10/2026 08:40:00');
+  });
+
+  it('o espelho marca a marcação feita sem internet e mostra quando o servidor recebeu', async () => {
+    const doc = await s.employee.get('/me/timesheet/document?from=2026-10-07&to=2026-10-07');
+    expect(doc.status).toBe(200);
+    expect(doc.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(doc.text).toContain('<span class="tag">S</span>');
+    expect(doc.text).toContain('feita sem internet, recebida em 07/10/2026 08:40');
   });
 
   it('aponta relógio do aparelho divergente', async () => {
     setClock(app, '2026-10-07T12:00:00');
     const res = await punch(s.employee, 'break_start', { deviceTime: new Date('2026-10-07T12:20:00-03:00').toISOString() });
     expect(res.body.punch.alerts.map((a: { code: string }) => a.code)).toContain('device_clock_divergence');
+  });
+
+  it('hora do toque anterior à última marcação não vale: fica a hora de recebimento', async () => {
+    setClock(app, '2026-10-07T12:30:00');
+    const res = await punch(s.employee, 'break_end', { offline: true, deviceTime: new Date('2026-10-07T11:00:00-03:00').toISOString(), deviceClockOffsetMs: 0 });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body.punch.serverTime).toBe('2026-10-07T15:30:00.000Z');
+    const alert = res.body.punch.alerts.find((a: { code: string }) => a.code === 'offline_submission');
+    expect(alert.detail).toContain('fora do aceitável');
   });
 
   it('jornada esquecida aberta é encerrada como pendente e a nova entrada é aceita', async () => {

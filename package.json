@@ -22,7 +22,8 @@
     "db:seed": "pnpm --filter @pontonexo/api db:seed",
     "chaves:gerar": "node scripts/gerar-chaves.mjs",
     "brand:svg": "python3 scripts/brand/build_svgs.py",
-    "brand:export": "python3 scripts/brand/export_rasters.py"
+    "brand:export": "python3 scripts/brand/export_rasters.py",
+    "dev:mobile": "pnpm build:shared && pnpm --filter @pontonexo/mobile start"
   },
   "devDependencies": {
     "typescript": "^6.0.3"

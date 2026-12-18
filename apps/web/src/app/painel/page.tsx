@@ -1,6 +1,6 @@
 'use client';
 import { GEO_STATUS_LABEL, PUNCH_TYPE_LABEL, type DashboardTodayRow, type DashboardView, type SetupStatus } from '@pontonexo/shared';
-import { AlertTriangle, ArrowRight, CalendarCheck, Check, ChevronRight, ClipboardCheck, Download, FileClock, ListChecks, ShieldCheck, Siren, UserCheck, UserPlus, Users } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarCheck, Check, ChevronRight, ClipboardCheck, Download, FileClock, ListChecks, ShieldCheck, UserCheck, UserPlus, Users } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useSession } from '@/components/session';
@@ -140,7 +140,6 @@ export default function VisaoGeral() {
     { n: data.openAlerts, href: '/painel/revisar?aba=ocorrencias', icon: AlertTriangle, title: plural(data.openAlerts, 'ocorrência em marcação', 'ocorrências em marcações'), hint: 'Revisão humana, sem penalidade automática', cta: 'Revisar' },
     { n: data.awaitingEmployee, href: '/painel/revisar?aba=ajustes', icon: UserCheck, title: plural(data.awaitingEmployee, 'proposta aguardando funcionário', 'propostas aguardando funcionário'), hint: 'Depende da concordância do funcionário', cta: 'Ver' },
     { n: data.openDataRequests, href: '/painel/privacidade', icon: ShieldCheck, title: plural(data.openDataRequests, 'pedido de titular de dados', 'pedidos de titulares de dados'), hint: 'LGPD: prazo de 15 dias', cta: 'Responder' },
-    { n: data.openIncidents, href: '/painel/incidentes', icon: Siren, title: plural(data.openIncidents, 'incidente em aberto', 'incidentes em aberto'), hint: 'Governança', cta: 'Acompanhar' },
   ].filter((p) => p.n > 0);
 
   return (

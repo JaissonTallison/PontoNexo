@@ -32,6 +32,7 @@ export async function punchViews(tx: Tx, rows: PunchRow[]): Promise<PunchView[]>
     nsr: p.nsr,
     type: p.type,
     serverTime: p.serverTime.toISOString(),
+    receivedAt: p.receivedAt ? p.receivedAt.toISOString() : null,
     deviceTime: p.deviceTime?.toISOString() ?? null,
     origin: p.origin,
     clockStatus: p.clockStatus,

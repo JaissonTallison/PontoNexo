@@ -1,38 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
-
-/** Primeiro acesso após nova versão do aviso de privacidade: confirma a ciência. */
-async function abrirApp(page: Page) {
-  await page.goto('/app');
-  const ciente = page.getByRole('button', { name: 'Li e estou ciente' });
-  await expect(ciente.or(page.getByRole('heading', { name: 'Hoje' }))).toBeVisible({ timeout: 15_000 });
-  if (await ciente.isVisible()) await ciente.click();
-  await expect(page.getByRole('heading', { name: 'Hoje' })).toBeVisible({ timeout: 15_000 });
-}
-
-test.describe('funcionária (celular)', () => {
-  test.use({ storageState: 'e2e/.auth/maria.json' });
-  test.beforeEach(({}, info) => test.skip(info.project.name !== 'celular'));
-
-  test('marca o ponto dentro do local e recebe comprovante', async ({ page }) => {
-    await abrirApp(page);
-    const marcar = async () => {
-      await page.getByRole('button', { name: /registrar agora/ }).first().click();
-      await expect(page.getByRole('dialog')).toContainText('Você está no local de trabalho');
-      await page.getByRole('button', { name: 'Sim, registrar' }).click();
-    };
-    await marcar();
-    // regra de 30 s entre marcações: se outro teste marcou há pouco, espera e tenta de novo
-    const tooSoon = page.getByText(/há menos de 30 segundos/);
-    if (await tooSoon.isVisible({ timeout: 3000 }).catch(() => false)) {
-      await page.waitForTimeout(31_000);
-      await marcar();
-    }
-    await expect(page.getByText(/registrad[ao] às/)).toBeVisible();
-    await page.getByRole('link', { name: 'Ver comprovante', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Autenticidade' })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  });
-});
+import { expect, test } from '@playwright/test';
 
 test.describe('empregadora (desktop)', () => {
   test.use({ storageState: 'e2e/.auth/titular.json' });
@@ -106,8 +72,10 @@ test.describe('separação de áreas', () => {
   test.use({ storageState: 'e2e/.auth/jose.json' });
   test.beforeEach(({}, info) => test.skip(info.project.name !== 'desktop'));
 
-  test('funcionário não acessa o painel', async ({ page }) => {
+  test('funcionário não acessa o painel e é orientado a usar o aplicativo', async ({ page }) => {
     await page.goto('/painel/funcionarios');
-    await expect(page.getByText('Este acesso é do app do funcionário')).toBeVisible();
+    await expect(page.getByText('O ponto do funcionário é pelo aplicativo')).toBeVisible();
+    await page.goto('/app');
+    await expect(page.getByRole('heading', { name: 'O ponto é pelo aplicativo' })).toBeVisible();
   });
 });

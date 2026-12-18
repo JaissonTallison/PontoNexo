@@ -1,5 +1,5 @@
 'use client';
-import { CONTRACT_REGIME_LABEL, LOCATION_KIND_LABEL, type ContractRegime, type LocationKind } from '@pontonexo/shared';
+import { CONTRACT_REGIME_LABEL, LOCATION_KIND_LABEL, weeklyLimitHours, type ContractRegime, type LocationKind } from '@pontonexo/shared';
 import { ArrowRight, Check, SkipForward, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -174,7 +174,7 @@ export default function NovoFuncionario() {
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="Começou a trabalhar em" type="date" value={c.startDate} onChange={(e) => setC({ ...c, startDate: e.target.value })} error={st.fields.startDate} />
-            <Input label="Horas por semana" type="number" min={1} max={44} value={c.weeklyHours} onChange={(e) => setC({ ...c, weeklyHours: Number(e.target.value) })} error={st.fields.weeklyHours} hint="Até 44 h. Segunda a sexta, 8 h por dia = 40 h." />
+            <Input label="Horas por semana" type="number" min={1} max={weeklyLimitHours(today)} value={c.weeklyHours} onChange={(e) => setC({ ...c, weeklyHours: Number(e.target.value) })} error={st.fields.weeklyHours} hint={`Até ${weeklyLimitHours(today)} h, com 2 folgas na semana (fim da escala 6x1). Segunda a sexta, 8 h por dia = 40 h.`} />
             <div className="sm:col-span-2">
               <Select label="Tipo de jornada" value={c.regime} onChange={(e) => setC({ ...c, regime: e.target.value as ContractRegime })}>
                 {(['full_time', 'part_time'] as const).map((r) => (

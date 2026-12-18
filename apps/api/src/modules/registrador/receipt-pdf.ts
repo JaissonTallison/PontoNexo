@@ -49,7 +49,8 @@ export function receiptPdf(r: ReceiptView): Promise<Buffer> {
   const rows: Array<[string, string]> = [
     ['Local', p.location ?? 'Outro local'],
     ['Localização no momento', GEO_STATUS_LABEL[p.geoStatus]],
-    ['Origem', p.origin === 'online' ? 'Online, no momento da marcação' : 'Enviada após falta de conexão (hora de recebimento)'],
+    ['Origem', p.origin === 'online' ? 'Online, no momento da marcação' : 'Feita sem internet, enviada depois'],
+    ...(p.receivedLocalTime ? [['Recebida pelo servidor em', p.receivedLocalTime] as [string, string]] : []),
     ['Fuso horário', p.timezone],
     ['Data e hora UTC', p.serverTimeUtc],
   ];

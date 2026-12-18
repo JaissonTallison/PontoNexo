@@ -4,6 +4,7 @@ export * from './dominio/geo.js';
 export * from './dominio/tempo.js';
 export * from './dominio/feriados.js';
 export * from './dominio/escala.js';
+export * from './dominio/ec141.js';
 export * from './dominio/jornada.js';
 export * from './dominio/permissoes.js';
 export * from './dominio/documentos.js';

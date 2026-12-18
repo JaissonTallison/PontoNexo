@@ -10,6 +10,7 @@ import {
   resetPasswordSchema,
   signupSchema,
   switchEmployerSchema,
+  type AppLoginView,
   type MeView,
   type SessionView,
 } from '@pontonexo/shared';
@@ -51,7 +52,12 @@ export class AuthController {
   @Throttle(STRICT)
   @Post('login')
   @HttpCode(200)
-  async login(@Body({ schema: loginSchema }) body: z.infer<typeof loginSchema>, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  async login(@Body({ schema: loginSchema }) body: z.infer<typeof loginSchema>, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<{ ok: true } | AppLoginView> {
+    if (body.client === 'app') {
+      // aplicativo: sem cookie; o token fica no armazenamento seguro do celular e vai no cabeçalho Authorization
+      const s = await this.auth.login(body.email, body.password, requestMeta(req), true);
+      return { ok: true, token: s.token, expiresAt: s.expiresAt.toISOString() };
+    }
     this.setCookies(res, await this.auth.login(body.email, body.password, requestMeta(req), body.remember));
     return { ok: true };
   }

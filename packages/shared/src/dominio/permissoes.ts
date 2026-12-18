@@ -52,8 +52,6 @@ export const ROLE_PERMISSIONS: Record<RoleCode, ReadonlySet<Permission>> = {
     'settings.manage',
     'privacy.manage',
   ]),
-  employer_manager: new Set<Permission>(MANAGER),
-  accountant: new Set<Permission>([...READ_ONLY, 'audit.read']),
   employee: new Set<Permission>(['punch.self', 'self.read']),
 };
 
