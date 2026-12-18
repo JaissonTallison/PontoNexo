@@ -36,12 +36,15 @@ Ver `.env.example` (comentado). Em produção: `NODE_ENV=production`, `COOKIE_SE
 ```bash
 node scripts/verificar-codigo.mjs
 pnpm typecheck
-pnpm test                       # 23 unitários (shared) + 44 integração (API, banco real recriado)
+pnpm test                       # 27 unitários (shared) + 72 integração (API, banco real recriado)
 pnpm test:e2e                   # 7 testes; requer API e web no ar com seed; PW_CHROMIUM=<binário> se o navegador do Playwright não estiver baixado
 scripts/testar-restauracao.sh   # backup cifrado → restauração em banco novo → compara contagens e cadeia de hash
 ```
 
-## Produção (sugestão)
+## Produção
+A produção atual (Railway, domínios, e-mail e app) está em [08-implantacao.md](08-implantacao.md). As recomendações abaixo valem para qualquer hospedagem.
+
+### Recomendações
 - HTTPS no proxy (Caddy/Nginx) com HSTS; API e web atrás do mesmo domínio (`/api` → API).
 - `chrony` ativo no host, apontando para a.ntp.br/b.ntp.br; o painel mostra as medições.
 - Backup diário: `scripts/backup.sh` via cron, cópia fora do servidor, teste de restauração mensal com `scripts/testar-restauracao.sh`.

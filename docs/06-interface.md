@@ -47,7 +47,7 @@ Público majoritariamente idoso: linguagem do dia a dia, poucas decisões por te
 - **Princípio:** uma frase diz o que fazer agora e um bloco grande faz. O resto aparece só quando há algo a resolver.
 - **Cabeçalho:** "Olá, nome", data e hora certa (do servidor), sino de pendências.
 - **Ponto:** frase-guia ("Chegou? Toque em 1 · Entrada"), os 4 blocos numerados (o da vez colorido com "Toque aqui"; o feito esmaecido com o horário e abre o comprovante; o que ainda não pode, cinza) e o quadro "Registros de hoje", em formato de extrato: tipo, horário com segundos, local e distância, NSR e o total trabalhado no dia; cada linha abre o comprovante. Confirmação, "Conferindo sua localização", bloqueio e "Pronto!" sobem de baixo, como folhas.
-- **Registros:** total do mês num bloco azul-marinho e os dias agrupados por semana (título com as datas e o total da semana). Cada dia trabalhado é uma linha: dia da semana e número, entrada → saída, horas com ✓ ou o problema em laranja; folgas e feriados numa linha discreta abaixo. Tocar no dia abre uma folha com as marcações (cada uma leva ao comprovante) e "Pedir ajuste deste dia" quando falta algo.
+- **Registros:** total do mês num bloco azul-marinho e uma tabela por semana (ver "Registros em tabela", 18/12/2026). Tocar no dia abre uma folha com as marcações (cada uma leva ao comprovante) e "Pedir ajuste deste dia" quando falta algo.
 - **Abertura:** logo empilhado (símbolo e nome) sobre azul-marinho, na tela nativa do APK (`expo-splash-screen`, `assets/splash.png`) e numa tela do próprio app enquanto carrega. No Expo Go, antes dela aparece a tela de carregamento do próprio Expo Go (fundo branco, nome do app e "Downloading…"): é só do ambiente de teste e não existe no APK.
 - **Pedidos:** botão grande "Pedir ajuste", depois "Precisa da sua resposta" (só quando há) e "Meus pedidos"; meses fechados ficam atrás de "Ver meses fechados".
 - Superfícies planas com borda fina; sombra só leve.
@@ -78,3 +78,12 @@ O painel foi reorganizado pelo que o empregador precisa fazer, não por assunto.
 - **Hoje, resumo (18/12/2026):** cada indicador com fundo suave na cor do significado (verde trabalhando, azul pausa, laranja ainda não marcou, neutro marcações) e o ícone como marca d'água grande e clara no canto.
 
 - **Mapa da área do local (18/12/2026):** a busca de endereço usa o Photon (OpenStreetMap), que aceita erro de digitação e nome incompleto, com o Nominatim de reserva. Ela mostra até 5 endereços para escolher, só dentro do Brasil. A rodinha do mouse dá zoom no mapa. Um toque com o mapa longe já aproxima o ponto. "Usar a posição deste aparelho" mostra que está procurando, tenta com GPS e depois pela rede (Wi-Fi), leva o mapa até o ponto e, se falhar, explica se foi permissão negada, endereço sem https ou aparelho sem GPS. A política de segurança (CSP) libera `photon.komoot.io` em `connect-src`.
+
+## Registros em tabela, sino e alterar escala (18/12/2026)
+
+- **App, Registros em tabela:** cada semana é um cartão com o título ("Semana de 14 a 20 de dez"), o cabeçalho de colunas **Dia · Entrada · Saída · Horas** em azul claro, uma linha por dia (zebrada) e o **total da semana** no rodapé. Folgas, feriados e dias antes do início do ponto ficam em cinza, na própria tabela. A situação ("Faltou a saída", "Em andamento") aparece sob os horários só quando pede atenção; dia completo mostra as horas com ✓. Hoje sem marcação mostra "Hoje · sem marcação ainda".
+- **App, ajuste aprovado:** a entrada incluída pelo empregador aparece em "Registros de hoje" como "Incluída por ajuste aprovado" e conta no total do dia.
+- **Painel, sino de avisos:** voltou à barra superior, com o número de itens esperando o empregador (pedidos de ajuste, ocorrências, pedidos LGPD vencidos) e uma lista que leva a cada tela.
+- **Painel, Horários e feriados:** "Alterar" em cada horário ativo abre o formulário preenchido com o campo "Vale a partir de"; a mensagem final diz quantos funcionários passaram para a versão nova. A tela usa a largura toda.
+- **Painel, locais:** "Ativo" em verde e "Inativo" em vermelho; o nome do local inativo fica esmaecido; "Desativar" em vermelho e "Reativar" em verde.
+

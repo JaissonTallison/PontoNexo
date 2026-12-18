@@ -1,0 +1,31 @@
+name: Decisão de arquitetura (ADR)
+description: Propor uma decisão estrutural para registro em docs/adr
+title: 'docs(adr): '
+labels: ['tipo: arquitetura', 'status: triagem']
+body:
+  - type: textarea
+    id: contexto
+    attributes:
+      label: Contexto
+      description: O problema e as forças em jogo.
+    validations:
+      required: true
+  - type: textarea
+    id: decisao
+    attributes:
+      label: Decisão proposta
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternativas consideradas
+    validations:
+      required: true
+  - type: textarea
+    id: consequencias
+    attributes:
+      label: Consequências
+      description: Impacto na API, no app, no banco, nos documentos legais e na operação.
+    validations:
+      required: true
