@@ -8,7 +8,7 @@ Data: 18/12/2026. O que vem a seguir, o que é dívida conhecida e o que depende
 | ----------------------------- | ------------------------------------------------------------------------ | ------------- |
 | **v0.1 — Produção**           | Sistema completo no ar: painel, API, app por APK, e-mail transacional    | ✅ Entregue   |
 | **Uso oficial**               | Pareceres jurídico e contábil, aviso de privacidade revisado             | 🟡 Depende do responsável |
-| **Operação madura**           | CI, backup agendado com cópia externa, monitoramento e alertas           | 📋 Planejado  |
+| **Operação madura**           | CI ✅, backup agendado com cópia externa, monitoramento e alertas        | 🟡 Em andamento |
 | **App 1.1**                   | Lembretes no celular, testes automatizados do app, publicação na Play Store | 📋 Planejado |
 
 ## Uso oficial (depende do responsável)
@@ -24,7 +24,6 @@ Data: 18/12/2026. O que vem a seguir, o que é dívida conhecida e o que depende
 
 | Item                                              | Por quê                                                                                     |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Integração contínua no GitHub Actions             | Hoje a verificação é local; o PR precisa mostrar o resultado de `verificar`, `typecheck` e `test` |
 | Backup lógico agendado com cópia fora do provedor | O script cifrado e o teste de restauração existem, mas não estão agendados em produção      |
 | Monitoramento externo e alertas                   | Avisar quando `/api/health/ready` falhar ou o relógio sair do limite                        |
 | Atualização automática de dependências            | Dependabot semanal, com a mesma verificação dos PRs                                         |

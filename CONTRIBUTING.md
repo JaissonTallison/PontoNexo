@@ -63,5 +63,6 @@ Mudou uma rota? Gere o contrato de novo com `pnpm --filter @pontonexo/api openap
 ## Pull requests
 
 - Use o modelo de PR: o que mudou, por quê, como foi testado e o impacto em contrato, banco e app.
+- A CI ([`ci.yml`](.github/workflows/ci.yml)) precisa estar verde antes do merge: ela repete a verificação acima, o build da API e do painel e os testes de integração num PostgreSQL real.
 - O merge na `main` publica a API e o painel em produção ([docs/08-implantacao.md](docs/08-implantacao.md)). Mudança no app exige um APK novo com `versionCode` maior.
 - Documentação atualizada no mesmo PR quando a mudança altera como algo funciona, e uma linha no [CHANGELOG](CHANGELOG.md).

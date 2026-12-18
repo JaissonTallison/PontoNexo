@@ -4,6 +4,7 @@ Todas as mudanças relevantes do PontoNexo. O formato segue o [Keep a Changelog]
 
 ## [Não lançado]
 
+- Integração contínua no GitHub Actions: verificador de código, typecheck, lint do app, build da API e do painel e testes de integração num PostgreSQL 17 real, em todo pull request e push na `main`.
 - Documentação completa do repositório: README, mapa da documentação, implantação, roteiro, 15 ADRs, guias de contribuição e de segurança, modelos de issue e de pull request.
 
 ## [0.1.0] — 18/12/2026

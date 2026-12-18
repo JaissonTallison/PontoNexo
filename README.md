@@ -9,6 +9,7 @@
 
 O funcionário marca o ponto num aplicativo Android, e o empregador acompanha, aprova ajustes e fecha o mês num painel web. Os registros são imutáveis, a hora oficial é a do servidor e cada marcação gera um comprovante assinado.
 
+[![CI](https://github.com/JaissonTallison/PontoNexo/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JaissonTallison/PontoNexo/actions/workflows/ci.yml)
 ![Node.js 24](https://img.shields.io/badge/Node.js-24-5FA04E?logo=nodedotjs&logoColor=white)
 ![TypeScript 6](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)
 ![NestJS 12](https://img.shields.io/badge/NestJS-12-E0234E?logo=nestjs&logoColor=white)
@@ -81,7 +82,7 @@ O **PontoNexo** registra a jornada de empregados domésticos, conforme a LC 150/
 | Aplicativo do funcionário                     | ✅ Concluída      | App nativo Android (Expo SDK 58), distribuído por APK                                                            |
 | Produção                                      | ✅ No ar          | API e painel no Railway com domínio próprio e HTTPS; e-mail transacional pelo Brevo                              |
 | Validação jurídica                            | 🟡 Pendente       | Parecer sobre a Portaria 671 e a idoneidade do meio ([pendências](docs/02-conformidade-trabalhista.md#pendências-para-uso-oficial)) |
-| Lembretes no app, CI, testes do app           | 📋 Planejado      | Ver o [quadro do projeto](https://github.com/JaissonTallison/PontoNexo/issues) e o [roteiro](docs/09-roteiro.md) |
+| Lembretes no app, backup agendado, testes do app | 📋 Planejado    | Ver o [quadro do projeto](https://github.com/JaissonTallison/PontoNexo/issues) e o [roteiro](docs/09-roteiro.md) |
 
 O histórico de versões está no [CHANGELOG](CHANGELOG.md).
 
@@ -241,7 +242,9 @@ O seed cria uma empregadora (`titular@pontonexo.local`) e dois funcionários (`m
 | `pnpm test:e2e`                  | Fluxos de ponta a ponta no painel com Playwright                                               |
 | `scripts/testar-restauracao.sh`  | Backup cifrado → restauração em banco novo → compara contagens e a cadeia de hash               |
 
-Rode as verificações uma de cada vez (`pnpm verificar` encadeia as três primeiras). Os testes de integração usam um banco real recriado a cada execução, sem simular o que dá para testar de verdade: RLS, gatilhos de imutabilidade, sequência, área do local, tratamentos, fechamento e documentos.
+Rode as verificações uma de cada vez (`pnpm verificar` encadeia as três primeiras).
+
+A **CI no GitHub Actions** ([`ci.yml`](.github/workflows/ci.yml)) roda em todo pull request e em todo push na `main`, em dois jobs paralelos: verificador de código, typecheck, lint do app e build da API e do painel; e os testes de domínio e de integração da API num PostgreSQL 17 real, com chaves geradas na hora. Os testes de integração usam um banco real recriado a cada execução, sem simular o que dá para testar de verdade: RLS, gatilhos de imutabilidade, sequência, área do local, tratamentos, fechamento e documentos.
 
 ## Estrutura do repositório
 
