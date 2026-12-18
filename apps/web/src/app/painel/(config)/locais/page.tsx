@@ -140,7 +140,7 @@ function FenceFields({ v, onChange, fields }: { v: { lat: string; lng: string; r
       setProcurando(false);
       setMsg(
         err.code === err.PERMISSION_DENIED
-          ? 'O navegador não deu permissão de localização. Libere no cadeado ao lado do endereço do site, ou busque o endereço acima.'
+          ? 'A localização está bloqueada para este site no navegador. Para liberar: clique no ícone à esquerda do endereço do site, em Localização escolha Permitir e recarregue a página. Ou busque o endereço acima.'
           : 'Este aparelho não informou a posição. Computador costuma não ter GPS; no celular, confira se a localização está ligada. Busque o endereço acima ou toque no mapa, que dá o mesmo resultado.',
       );
     };
